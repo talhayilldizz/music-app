@@ -1,0 +1,169 @@
+# Music App — ekip kurulum rehberi
+
+Spotify entegrasyonlu sosyal müzik eşleştirme uygulaması. MVP tasarımı; kullanıcı hesabı, müzik analizi ve uyumu, takip, şarkı gönderileri, beğeni, yorum, şarkı mesajları, günlük streak ve rozetleri kapsar. Spotify bağlantısı sosyal özellikler için isteğe bağlı; Spotify verisiyle analiz ve müzik uyumu eşleştirmesi için gereklidir. Çalma listeleri MVP kapsamı dışındadır.
+
+## Mevcut durum
+
+Docker üzerinde FastAPI ve PostgreSQL ile Expo/React Native başlangıç ekranı hazırdır. Tasarımdaki modeller, 15 uygulama tablosu, auth, Spotify/AI ve sosyal özellikler henüz uygulanmadı. Alembic paketi bağımlılıklarda var; yapılandırması ve migration dosyaları henüz yoktur.
+
+## Gereksinimler
+
+- Git, Docker Desktop (Linux containers / WSL 2 motoru açık).
+- Frontend için Node.js 24 ve npm.
+- Android Studio, Android SDK ve Device Manager'da oluşturulmuş Android emülatörü.
+
+Backend için bilgisayara ayrıca Python veya PostgreSQL kurmak gerekmez. Backend ve DB Docker'da; Expo ve Android emülatörü bilgisayarda çalışır. Compose frontend'i başlatmaz.
+
+## 1. Projeyi alın
+
+GitHub deposunu klonlayın veya ekipten proje klasörünü alın. Terminali `docker-compose.yml` bulunan proje kökünde açın. Komutlar Windows PowerShell içindir.
+
+**Depo yapısı hakkında:** Bu rehber hazırlanırken `.git` yalnızca `frontend/` altındaydı. Yalnız bu depoyu paylaşmak backend, Compose ve kökteki README'yi paylaşmaz. Tam kurulumun ekipte paylaşılması için proje kökünü kapsayan depo düzeni gerekir. Mevcut frontend geçmişi korunarak ayrıca düzenlenmelidir; bu çalışma Git deposunu taşımadı veya yeni depo oluşturmadı.
+
+```text
+music-app/
+  docker-compose.yml
+  README.md
+  .gitignore
+  backend/
+    Dockerfile
+    .dockerignore
+    .env.example
+    requirements.txt
+    app/main.py
+    app/database/session.py
+  frontend/
+    .env.example
+    .gitignore
+    App.tsx
+    package.json
+    package-lock.json
+```
+
+## 2. Ortam dosyalarını hazırlayın
+
+İlk kurulumda proje kökünde çalıştırın. Dosyalar zaten varsa üzerlerine kopyalamayın; eksik alanları örneklerden ekleyin.
+
+```powershell
+Copy-Item backend/.env.example backend/.env
+Copy-Item frontend/.env.example frontend/.env
+```
+
+`frontend/.env` Android Studio emülatörü için şu değeri içermeli:
+
+```dotenv
+EXPO_PUBLIC_API_URL=http://10.0.2.2:8000
+```
+
+Bu değişken ileride API isteklerinde kullanılmak üzere hazırlanmıştır. `EXPO_PUBLIC_` değerleri uygulamaya gömülür; parola, Spotify client secret veya özel token yazmayın. Spotify entegrasyonu henüz uygulanmadığı için ilk kurulumda Spotify anahtarı gerekmez.
+
+## 3. Backend ve PostgreSQL
+
+Docker Desktop'ı açıp motor hazır olana kadar bekleyin. Proje kökünde:
+
+```powershell
+docker compose up --build -d
+docker compose ps
+```
+
+İlk çalıştırmada imajlar ve Python bağımlılıkları indirilir. Bir süre sonra iki servis için `Up`, yalnız `music_db` için ayrıca `(healthy)` beklenir.
+
+| Servis | Bilgisayardan | Docker ağı içinde |
+| --- | --- | --- |
+| API | http://localhost:8000 | backend:8000 |
+| PostgreSQL | 127.0.0.1:5433 | db:5432 |
+
+DB istemcisi (ör. pgAdmin) için mevcut yerel geliştirme bilgileri:
+
+| Alan | Değer |
+| --- | --- |
+| Host | 127.0.0.1 |
+| Port | 5433 |
+| Database | music_app |
+| Username | music_user |
+| Password | music_dev_2026 |
+
+Bilgisayardaki başka PostgreSQL kurulumu ile çakışmaması için host portu 5433 seçildi. Backend Docker içinde `db:5432` kullanır. Compose'daki `DATABASE_URL`, backend `.env` değerine önceliklidir. Yukarıdaki bilgiler Compose'da bulunan ortak yerel geliştirme değerleridir; gerçek ortam parolaları değildir. Üretim dağıtımı ve gerçek sırların ortam değişkenlerine taşınması ayrıca yapılandırılmalıdır.
+
+## 4. Bağlantıyı test edin
+
+Tarayıcıda açın:
+
+- http://localhost:8000/ → API başlangıç mesajı
+- http://localhost:8000/docs → Swagger; endpoint seçip **Try it out → Execute** ile deneyin.
+
+Bu kontrol yalnız API'nin çalıştığını gösterir; DB bağlantısını test etmez. PostgreSQL ilk açılışta boş `music_app` veritabanını oluşturur; uygulama tabloları henüz oluşturulmaz.
+
+## 5. Android uygulaması
+
+Android Studio → Device Manager üzerinden emülatörü açın. Yeni terminalde proje kökünden:
+
+```powershell
+cd frontend
+npm ci
+npm run android
+```
+
+`npm ci`, depodaki `package-lock.json` dosyasına göre bağımlılıkları kurar. `node_modules` GitHub'a gönderilmez; her geliştiricide yerel oluşturulur. Expo CLI bir istemci kurulumu isterse yönlendirmesini izleyin. Mevcut uygulama yalnız **Music App** başlangıç yazısını gösterir; otomatik API isteği göndermez.
+
+| Cihaz | EXPO_PUBLIC_API_URL |
+| --- | --- |
+| Android Studio emülatörü | http://10.0.2.2:8000 |
+| Aynı Wi-Fi ağındaki fiziksel telefon | http://BILGISAYARIN_YEREL_IP_ADRESI:8000 |
+
+Emülatörde `localhost` emülatörün kendisidir. Telefon için `ipconfig` ile aktif ağın IPv4 adresini bulun ve `.env` değerini değiştirin. Bilgisayar ve telefon aynı ağda olmalı; gerekirse Windows Güvenlik Duvarı'nda özel ağ için backend ve Expo erişimine izin verin. Bu rehber Android içindir; web kullanımı için ayrıca web bağımlılıkları ve backend CORS ayarları gerekebilir.
+
+`.env` değişince Expo'yu `Ctrl+C` ile durdurup yeniden açın. Eski değer kalırsa:
+
+```powershell
+npm start -- --clear
+```
+
+Sonra terminalde `a` tuşuyla Android'i açın.
+
+## Günlük çalışma ve veriler
+
+Proje kökünde `docker compose up -d`, frontend klasöründe `npm run android` çalıştırın. Bağımlılıklar/lockfile değişmedikçe tekrar `npm ci` gerekmez. Backend kodu volume ile bağlanır ve reload açıktır. Python bağımlılıkları veya Dockerfile değişirse `docker compose up --build -d` kullanın.
+
+```powershell
+docker compose logs -f backend
+docker compose logs --tail 50 backend db
+docker compose down
+```
+
+Log takibinden `Ctrl+C` ile çıkın. `docker compose down` PostgreSQL verilerini korur. **`docker compose down -v` volume'ü ve yerel veritabanını siler.**
+
+## Model ve migration geliştirme planı
+
+Tasarımın 15 tablosu: `users`, `spotify_accounts`, `user_music_analysis`, `tracks`, `artists`, `track_artists`, `follows`, `posts`, `post_likes`, `comments`, `song_messages`, `streaks`, `daily_exchanges`, `badges`, `user_badges`.
+
+Hedef istek akışı: Router → Controller → gerektiğinde Service → SQLAlchemy Model/Session → PostgreSQL. `schemas` istek/yanıt doğrulamasını, `core` ortak ayarları yönetir. Bu klasörler henüz tam olarak oluşturulmadı; çalışan giriş dosyası `backend/app/main.py`.
+
+Önce ORM Base ve modeller yazılacak, Alembic başlatılıp DB bağlantısı ve metadata tanıtılacak. **Aşağıdaki komutlar yalnız Alembic yapılandırması eklendikten sonra çalışır:**
+
+```powershell
+docker compose exec backend alembic revision --autogenerate -m "create initial tables"
+# Üretilen migration dosyasını kontrol ettikten sonra:
+docker compose exec backend alembic upgrade head
+```
+
+Migration dosyalarını Git'e ekleyin. Ekip arkadaşları yeni migration'ı aldıktan sonra `upgrade head` çalıştırır; aynı değişiklik için yeniden revision üretmez.
+
+## GitHub paylaşım kuralları
+
+- Ekleyin: kaynak kod, README, Compose/Dockerfile, `.env.example`, `package.json`, **`package-lock.json`**, `requirements.txt` ve ileride migration dosyaları.
+- Eklemeyin: `node_modules`, `.env`, `.expo`, Python cache/venv, build çıktıları, yerel DB ve imzalama anahtarları.
+
+`.gitignore` zaten takip edilen dosyaları kendiliğinden kaldırmaz. Paylaşmadan önce ilgili depo kökünde `git status --short` ve `git ls-files` ile kontrol edin. Gerçek bir anahtar daha önce paylaşılmışsa yenileyin.
+
+## Sorun giderme
+
+| Sorun | Kontrol |
+| --- | --- |
+| Docker engine / named pipe hatası | Docker Desktop'ı açıp Linux motorunun hazır olmasını bekleyin. |
+| Port kullanımda | DB için host portu 5433. Doluysa Compose'da yalnız soldaki host portunu değiştirin; backend `db:5432` kalır. |
+| Backend açılmıyor | `docker compose ps` ve `docker compose logs --tail 50 backend db` çıktısını inceleyin. |
+| Network request failed | Önce bilgisayarda `http://localhost:8000/` açılıyor mu bakın; frontend `.env`, emülatör IP'si ve ağ erişimini kontrol edin. |
+| API adresi undefined | `frontend/.env` içine `EXPO_PUBLIC_API_URL` yazıp Expo'yu yeniden başlatın. |
+| npm ci başarısız | Node/npm ve package.json/lockfile uyumunu kontrol edin; lockfile'ı silmeden ekip ile çözün. |
+| DB başlangıç parolası değişti ama giriş olmuyor | Başlangıç değişkenleri yalnız ilk boş volume'de uygulanır. Mevcut DB kullanıcısının parolası ayrıca güncellenmelidir. |

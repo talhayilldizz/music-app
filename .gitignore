@@ -1,0 +1,43 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.venv/
+__pycache__/
+.expo/
+# Python and tooling
+venv/
+env/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+# Generated output
+dist/
+build/
+web-build/
+coverage/
+*.tsbuildinfo
+.gradle/
+.kotlin/
+local.properties
+*.log
+# Local databases and keys
+*.db
+*.sqlite
+*.sqlite3
+*.pem
+*.key
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
+# Editor and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
