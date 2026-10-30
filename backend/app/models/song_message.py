@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, func
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.database.base import Base
+
+
+if TYPE_CHECKING:
+    from app.models.tracks import Track
+    from app.models.user import User
+
+class SongMessage(Base):
+    __tablename__ = "song_messages"
+
+    __table_args__ = (
+        CheckConstraint(
+            "sender_id <> receiver_id",
+            name="ck_song_messages_not_self",
+        ),
+        Index(
+            "ix_song_messages_sender_receiver_sent_at",
+            "sender_id",
+            "receiver_id",
+            "sent_at",
+        ),
+        Index(
+            "ix_song_messages_receiver_sent_at",
+            "receiver_id",
+            "sent_at",
+        ),
+        Index("ix_song_messages_track_id", "track_id"),
+    )
+
+    message_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        server_default=func.gen_random_uuid(),
+    )
+
+    sender_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id"),
+        nullable=False,
+    )
+
+    receiver_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id"),
+        nullable=False,
+    )
+
+    track_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("tracks.track_id"),
+        nullable=False,
+    )
+
+    sent_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+    sender: Mapped[User] = relationship(
+        back_populates="sent_messages",
+        foreign_keys=[sender_id],
+    )
+
+    receiver: Mapped[User] = relationship(
+        back_populates="received_messages",
+        foreign_keys=[receiver_id],
+    )
+
+    track: Mapped[Track] = relationship(
+        back_populates="song_messages",
+        foreign_keys=[track_id],
+    )

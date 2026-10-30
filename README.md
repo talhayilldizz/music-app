@@ -1,10 +1,10 @@
 # Music App — ekip kurulum rehberi
 
-Spotify entegrasyonlu sosyal müzik eşleştirme uygulaması. MVP tasarımı; kullanıcı hesabı, müzik analizi ve uyumu, takip, şarkı gönderileri, beğeni, yorum, şarkı mesajları, günlük streak ve rozetleri kapsar. Spotify bağlantısı sosyal özellikler için isteğe bağlı; Spotify verisiyle analiz ve müzik uyumu eşleştirmesi için gereklidir. Çalma listeleri MVP kapsamı dışındadır.
+Spotify entegrasyonlu sosyal müzik eşleştirme uygulaması. MVP tasarımı; kullanıcı hesabı, müzik analizi ve uyumu, takip, şarkı gönderileri, beğeni, yorum, şarkı mesajları, günlük streak ve rozetleri kapsar. Spotify bağlantısı isteğe bağlıdır. Müzik uyumu, kullanıcıların elle girdiği 0–10 tür puanlarından hesaplanacaktır; AI ve dinleme geçmişi kullanılmaz. Çalma listeleri MVP kapsamı dışındadır.
 
 ## Mevcut durum
 
-Docker üzerinde FastAPI ve PostgreSQL ile Expo/React Native başlangıç ekranı hazırdır. Tasarımdaki modeller, 15 uygulama tablosu, auth, Spotify/AI ve sosyal özellikler henüz uygulanmadı. Alembic paketi bağımlılıklarda var; yapılandırması ve migration dosyaları henüz yoktur.
+Docker üzerinde FastAPI ve PostgreSQL ile Expo/React Native başlangıç ekranı hazırdır. 15 uygulama tablosunun modelleri, ilişkileri ve ilk Alembic migration dosyası hazırdır. Yeni kurulumda tablolar aşağıdaki migration adımıyla oluşturulur. Auth, Spotify entegrasyonu ve sosyal API özellikleri henüz uygulanmadı.
 
 ## Gereksinimler
 
@@ -40,7 +40,7 @@ music-app/
     package-lock.json
 ```
 
-## 2. Ortam dosyalarını hazırlayın
+## 2. Ortam dosyalarını hazırlayınk
 
 İlk kurulumda proje kökünde çalıştırın. Dosyalar zaten varsa üzerlerine kopyalamayın; eksik alanları örneklerden ekleyin.
 
@@ -85,6 +85,57 @@ DB istemcisi (ör. pgAdmin) için mevcut yerel geliştirme bilgileri:
 
 Bilgisayardaki başka PostgreSQL kurulumu ile çakışmaması için host portu 5433 seçildi. Backend Docker içinde `db:5432` kullanır. Compose'daki `DATABASE_URL`, backend `.env` değerine önceliklidir. Yukarıdaki bilgiler Compose'da bulunan ortak yerel geliştirme değerleridir; gerçek ortam parolaları değildir. Üretim dağıtımı ve gerçek sırların ortam değişkenlerine taşınması ayrıca yapılandırılmalıdır.
 
+### Tabloları ilk kurulumda oluşturun
+
+Servisler açıldıktan sonra proje kökünde çalıştırın:
+
+```powershell
+docker compose exec backend alembic upgrade head
+docker compose exec backend alembic current
+docker compose exec backend alembic check
+```
+
+İlk migration `377e7021c7c0` sürümüdür. Daha yeni migration yoksa `current` çıktısında `377e7021c7c0 (head)` görünür. `check` çıktısında `No new upgrade operations detected.` beklenir. Ekip üyeleri yeniden `alembic init` veya ilk migration için `revision` çalıştırmaz; depodaki dosyaları kullanır.
+
+### pgAdmin ile tabloları ve verileri görüntüleme
+
+Bu adımlar bilgisayara kurulu pgAdmin içindir. Veritabanı Docker'da, pgAdmin yalnız yönetim istemcisi olarak çalışır.
+
+1. **Servers → sağ tık → Register → Server** seçin.
+2. **General → Name:** `Music App (Docker)` yazın; bu yalnız bağlantının görünen adıdır.
+3. **Connection** sekmesine aşağıdaki bilgileri girip kaydedin.
+
+| Alan | Değer |
+| --- | --- |
+| Host name/address | 127.0.0.1 |
+| Port | 5433 |
+| Maintenance database | music_app |
+| Username | music_user |
+| Password | music_dev_2026 |
+
+4. **Music App (Docker) → Databases → music_app → Schemas → public → Tables** yolunu açın. Gerekirse **Tables → Refresh** seçin.
+5. Sütunları görmek için tablo altındaki **Columns** bölümünü açın. Veriler için tabloya sağ tıklayıp **View/Edit Data → All Rows** seçin.
+
+Migration'dan sonra 15 uygulama tablosu ve sürüm kaydını tutan `alembic_version` görünür. Henüz kayıt eklenmediyse uygulama tablolarının boş olması normaldir.
+
+pgAdmin'deki `PostgreSQL 18` gibi başka bir bağlantı, bilgisayara ayrıca kurulmuş farklı bir PostgreSQL sunucusu olabilir. Biz Docker'daki PostgreSQL 17'yi kullanıyoruz. **Register Server yeni veritabanı sunucusu kurmaz; mevcut sunucuya bağlantı kaydeder.**
+
+### Docker kapanınca bağlantı ve veriler
+
+- Docker Desktop veya `music_db` konteyneri kapanırsa pgAdmin bağlantısı kesilir; backend de DB'ye erişemez. pgAdmin'i açık tutmak veritabanını çalışır tutmaz.
+- Tablolar ve veriler Docker'ın `postgres_data` named volume'ünde saklanır. Normal kapatma ve `docker compose down` bunları silmez.
+- Yeniden çalışmak için Docker Desktop'ı açın, proje kökünde `docker compose up -d` çalıştırın. DB hazır olduktan sonra pgAdmin'den yeniden bağlanın.
+- **`docker compose down -v` veya DB volume'ünü Docker Desktop'tan silmek verileri siler.**
+- Her ekip üyesinin yerel Docker veritabanı ve kayıtları ayrıdır. GitHub kodu ve migration dosyalarını paylaşır; başka bir geliştiricinin DB kayıtlarını taşımaz. Migration'lar aynı tablo yapısını oluşturur, aynı verileri değil.
+
+Parola hatasında önce bağlantı bilgilerini kontrol edin. Gerekirse proje kökünde:
+
+```powershell
+docker compose exec db psql -U music_user -d music_app
+```
+
+PostgreSQL terminalinde `\password music_user` çalıştırıp yerel geliştirme parolasını `music_dev_2026` olarak iki kez girin; karakterler görünmez. `\q` ile çıkıp pgAdmin'deki kayıtlı parolayı da güncelleyin. Bu işlem tabloları/verileri silmez. Compose'daki parola değerini değiştirmek, daha önce oluşturulmuş volume'deki kullanıcı parolasını otomatik değiştirmez.
+
 ## 4. Bağlantıyı test edin
 
 Tarayıcıda açın:
@@ -92,7 +143,7 @@ Tarayıcıda açın:
 - http://localhost:8000/ → API başlangıç mesajı
 - http://localhost:8000/docs → Swagger; endpoint seçip **Try it out → Execute** ile deneyin.
 
-Bu kontrol yalnız API'nin çalıştığını gösterir; DB bağlantısını test etmez. PostgreSQL ilk açılışta boş `music_app` veritabanını oluşturur; uygulama tabloları henüz oluşturulmaz.
+Bu kontrol yalnız API'nin çalıştığını gösterir; DB bağlantısını test etmez. PostgreSQL ilk açılışta boş `music_app` veritabanını oluşturur; uygulama tabloları `alembic upgrade head` ile oluşturulur.
 
 ## 5. Android uygulaması
 
@@ -135,14 +186,14 @@ Log takibinden `Ctrl+C` ile çıkın. `docker compose down` PostgreSQL verilerin
 
 ## Model ve migration geliştirme planı
 
-Tasarımın 15 tablosu: `users`, `spotify_accounts`, `user_music_analysis`, `tracks`, `artists`, `track_artists`, `follows`, `posts`, `post_likes`, `comments`, `song_messages`, `streaks`, `daily_exchanges`, `badges`, `user_badges`.
+Tasarımın 15 tablosu: `users`, `spotify_accounts`, `music_profiles`, `tracks`, `artists`, `track_artists`, `follows`, `posts`, `post_likes`, `comments`, `song_messages`, `streaks`, `daily_exchanges`, `badges`, `user_badges`.
 
 Hedef istek akışı: Router → Controller → gerektiğinde Service → SQLAlchemy Model/Session → PostgreSQL. `schemas` istek/yanıt doğrulamasını, `core` ortak ayarları yönetir. Bu klasörler henüz tam olarak oluşturulmadı; çalışan giriş dosyası `backend/app/main.py`.
 
-Önce ORM Base ve modeller yazılacak, Alembic başlatılıp DB bağlantısı ve metadata tanıtılacak. **Aşağıdaki komutlar yalnız Alembic yapılandırması eklendikten sonra çalışır:**
+Base, modeller ve Alembic yapılandırması hazırdır. Aşağıdaki revision komutu yalnız yeni bir şema değişikliği geliştirildiğinde kullanılır. Yeni kurulumda tekrar revision üretmeyin; yalnız mevcut migration için `upgrade head` çalıştırın:
 
 ```powershell
-docker compose exec backend alembic revision --autogenerate -m "create initial tables"
+docker compose exec backend alembic revision --autogenerate -m "describe schema change"
 # Üretilen migration dosyasını kontrol ettikten sonra:
 docker compose exec backend alembic upgrade head
 ```
