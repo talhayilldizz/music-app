@@ -4,3 +4,6 @@ sqlalchemy
 psycopg[binary]
 alembic
 pydantic-settings
+pwdlib[argon2]>=0.3,<1
+PyJWT>=2.10,<3
+email-validator>=2,<3
