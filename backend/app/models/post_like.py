@@ -29,7 +29,7 @@ class PostLike(Base):
 
     post_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("posts.post_id"),
+        ForeignKey("posts.id"),
         primary_key=True,
         nullable=False,
     )

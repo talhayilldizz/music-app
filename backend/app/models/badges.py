@@ -24,7 +24,7 @@ class Badge(Base):
         ),
     )
 
-    badge_id: Mapped[uuid.UUID] = mapped_column(
+    id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         primary_key=True,
         server_default=func.gen_random_uuid(),

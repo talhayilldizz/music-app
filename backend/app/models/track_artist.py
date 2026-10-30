@@ -24,14 +24,14 @@ class TrackArtist(Base):
 
     track_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("tracks.track_id"),
+        ForeignKey("tracks.id"),
         primary_key=True,
         nullable=False,
     )
 
     artist_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("artists.artist_id"),
+        ForeignKey("artists.id"),
         primary_key=True,
         nullable=False,
     )

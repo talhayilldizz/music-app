@@ -30,7 +30,7 @@ class Post(Base):
         Index("ix_posts_track_id", "track_id"),
     )
 
-    post_id: Mapped[uuid.UUID] = mapped_column(
+    id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         primary_key=True,
         server_default=func.gen_random_uuid(),
@@ -44,7 +44,7 @@ class Post(Base):
 
     track_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("tracks.track_id"),
+        ForeignKey("tracks.id"),
         nullable=False,
     )
 

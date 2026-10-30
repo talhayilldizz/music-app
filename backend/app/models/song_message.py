@@ -38,7 +38,7 @@ class SongMessage(Base):
         Index("ix_song_messages_track_id", "track_id"),
     )
 
-    message_id: Mapped[uuid.UUID] = mapped_column(
+    id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         primary_key=True,
         server_default=func.gen_random_uuid(),
@@ -58,7 +58,7 @@ class SongMessage(Base):
 
     track_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("tracks.track_id"),
+        ForeignKey("tracks.id"),
         nullable=False,
     )
 

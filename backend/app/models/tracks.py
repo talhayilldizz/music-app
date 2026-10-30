@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 class Track(Base):
     __tablename__ = "tracks"
 
-    track_id: Mapped[uuid.UUID] = mapped_column(
+    id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         primary_key=True,
         server_default=func.gen_random_uuid(),
