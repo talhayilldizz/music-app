@@ -34,7 +34,7 @@ class DailyExchange(Base):
         ),
     )
 
-    exchange_id: Mapped[uuid.UUID] = mapped_column(
+    id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         primary_key=True,
         server_default=func.gen_random_uuid(),
@@ -42,7 +42,7 @@ class DailyExchange(Base):
 
     streak_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("streaks.streak_id"),
+        ForeignKey("streaks.id"),
         nullable=False,
     )
 

@@ -28,7 +28,7 @@ class Comment(Base):
         Index("ix_comments_user_id", "user_id"),
     )
 
-    comment_id: Mapped[uuid.UUID] = mapped_column(
+    id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         primary_key=True,
         server_default=func.gen_random_uuid(),
@@ -36,7 +36,7 @@ class Comment(Base):
 
     post_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("posts.post_id"),
+        ForeignKey("posts.id"),
         nullable=False,
     )
 
