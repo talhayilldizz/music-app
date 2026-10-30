@@ -1,6 +1,6 @@
 # Music App — ekip kurulum rehberi
 
-Spotify entegrasyonlu sosyal müzik eşleştirme uygulaması. MVP tasarımı; kullanıcı hesabı, müzik analizi ve uyumu, takip, şarkı gönderileri, beğeni, yorum, şarkı mesajları, günlük streak ve rozetleri kapsar. Spotify bağlantısı isteğe bağlıdır. Müzik uyumu, kullanıcıların elle girdiği 0–10 tür puanlarından hesaplanacaktır; AI ve dinleme geçmişi kullanılmaz. Çalma listeleri MVP kapsamı dışındadır.
+Spotify entegrasyonlu sosyal müzik eşleştirme uygulaması. MVP tasarımı kullanıcı hesabı, müzik analizi ve uyumu, takip, şarkı gönderileri, beğeni, yorum, şarkı mesajları, günlük streak ve rozetleri kapsar. Spotify bağlantısı isteğe bağlıdır. Müzik uyumu, yapay zekâ (AI) destekli müzik analizi sonucunda oluşturulan 0–10 arası tür puanlarından hesaplanacaktır. Çalma listeleri MVP kapsamı dışındadır.
 
 ## Mevcut durum
 
@@ -16,7 +16,7 @@ Backend için bilgisayara ayrıca Python veya PostgreSQL kurmak gerekmez. Backen
 
 ## 1. Projeyi alın
 
-GitHub deposunu klonlayın veya ekipten proje klasörünü alın. Terminali `docker-compose.yml` bulunan proje kökünde açın. Komutlar Windows PowerShell içindir.
+GitHub deposunu klonlayın veya ekipten proje klasörünü alın. Terminali `docker-compose.yml` dosyasının bulunduğu proje kökünde açın. Komutlar Windows PowerShell içindir.
 
 **Depo yapısı hakkında:** Bu rehber hazırlanırken `.git` yalnızca `frontend/` altındaydı. Yalnız bu depoyu paylaşmak backend, Compose ve kökteki README'yi paylaşmaz. Tam kurulumun ekipte paylaşılması için proje kökünü kapsayan depo düzeni gerekir. Mevcut frontend geçmişi korunarak ayrıca düzenlenmelidir; bu çalışma Git deposunu taşımadı veya yeni depo oluşturmadı.
 
@@ -40,7 +40,7 @@ music-app/
     package-lock.json
 ```
 
-## 2. Ortam dosyalarını hazırlayınk
+## 2. Ortam dosyalarını hazırlayın
 
 İlk kurulumda proje kökünde çalıştırın. Dosyalar zaten varsa üzerlerine kopyalamayın; eksik alanları örneklerden ekleyin.
 
