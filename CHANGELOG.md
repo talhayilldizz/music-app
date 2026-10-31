@@ -6,6 +6,10 @@ Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. 
 
 ### Yapılan değişiklikler
 
+- `PATCH /users/me` kullanıcı profili güncelleme API'si geliştirildi. `UserUpdate` Pydantic şeması, `user_controller.py` ve `user_router.py` eklendi. `main.py` dosyasına yalnızca router import'u ve kaydı eklendi.
+- Mevcut `CurrentUser` JWT/oturum doğrulaması ve Psycopg parametreli SQL bağlantısı kullanıldı. Kısmi güncelleme, kullanıcı adı/e-posta doğrulaması, benzersizlik hatalarında 409 yanıtı ve güvenli `UserRead` yanıtı sağlandı.
+- Profil fotoğrafı için HTTP/HTTPS URL doğrulaması eklendi; gerçek dosya yükleme henüz uygulanmadı.
+
 - React Native üzerinde kullanıcı profilini görüntüleme ekranı (`ProfileScreen.tsx`) geliştirildi. Profil fotoğrafı, kullanıcı adı, biyografi, takipçi/takip edilen sayıları ve şarkı gönderileri eklendi.
 - Profil fotoğrafı için bulanık arka planlı, yuvarlak ve kapatılabilir büyük önizleme eklendi.
 - `EditProfileScreen.tsx` ile kullanıcı adı, e-posta, biyografi ve profil fotoğrafı düzenleme formu oluşturuldu. Alan doğrulamaları, karakter sınırı, kaydetme/iptal ve yüklenme durumları eklendi.
@@ -14,6 +18,12 @@ Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. 
 - Expo Web desteği için `react-dom`, `react-native-web` ve `@expo/metro-runtime` bağımlılıkları kuruldu. Profil fotoğrafı seçimi için `expo-image-picker`, bulanıklık için `expo-blur` kullanıldı.
 
 ### Yapılan kontroller
+
+- Backend Python dosyalarının sözdizimi kontrolü geçti.
+- Yerel Docker PostgreSQL üzerinde mevcut migration'lar `b91d62f083a4 (head)` sürümüne kadar uygulandı. `alembic check` başarılı oldu.
+- Swagger ve terminal testleri: JWT olmadan 401, geçerli JWT ile profil güncelleme 200, kalıcı biyografi kaydı 200, geçersiz kullanıcı adı 422, kullanıcı adı ve e-posta çakışmaları 409 sonuçları doğrulandı.
+- Pydantic doğrulama senaryoları geçti. Çakışma sonrası mevcut e-posta bilgisinin korunduğu doğrulandı.
+- Kalıcı otomatik API regresyon testleri henüz eklenmedi.
 
 - `npm run typecheck`: PASS.
 - `npm run lint`: PASS.
@@ -25,6 +35,10 @@ Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. 
 - Paket kurulumu sırasında 25 npm audit bulgusu raporlandı (1 düşük, 22 orta, 2 yüksek); güvenlik değerlendirmesi henüz tamamlanmadı.
 
 ### Ekip için uygulanacak adımlar
+
+- Yeni migration gerekmiyor. Mevcut migration'ların uygulanmış olması gerekli.
+- Backend için her geliştirici kendi `SECRET_KEY` değerini yerel `backend/.env` dosyasında tanımlamalı; gizli anahtar Git'e eklenmemeli.
+- `PATCH /users/me` endpoint'i Bearer JWT gerektirir. Frontend entegrasyonu ve kalıcı profil fotoğrafı yükleme henüz tamamlanmadı.
 
 - Frontend bağımlılıklarını `cd frontend && npm ci` ile kurun.
 - Web sürümünü `npm run web` ile başlatabilirsiniz.
