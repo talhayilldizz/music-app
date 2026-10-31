@@ -10,10 +10,16 @@ class Settings(BaseSettings):
 
     ALGORITHM: Literal["HS256"] = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(
-        default=15,
+        default=60,
         ge=1,
         le=60,
     )
+
+    REQUIRE_HTTPS: bool = False
+    AUTH_LIMIT_WINDOW_SECONDS: int = Field(default=900, ge=1, le=86400)
+    AUTH_LOGIN_IP_LIMIT: int = Field(default=30, ge=1, le=1000)
+    AUTH_LOGIN_ACCOUNT_LIMIT: int = Field(default=10, ge=1, le=100)
+    AUTH_REGISTER_IP_LIMIT: int = Field(default=10, ge=1, le=100)
 
     JWT_ISSUER: str = "music-app-api"
     JWT_AUDIENCE: str = "music-app-mobile"

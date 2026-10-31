@@ -4,7 +4,7 @@ Spotify entegrasyonlu sosyal müzik eşleştirme uygulaması. MVP tasarımı kul
 
 ## Mevcut durum
 
-Docker üzerinde FastAPI ve PostgreSQL ile Expo/React Native başlangıç ekranı hazırdır. 15 uygulama tablosunun modelleri, ilişkileri ve ilk Alembic migration dosyası hazırdır. Yeni kurulumda tablolar aşağıdaki migration adımıyla oluşturulur. Auth, Spotify entegrasyonu ve sosyal API özellikleri henüz uygulanmadı.
+Docker üzerinde FastAPI ve PostgreSQL ile Expo/React Native başlangıç ekranı hazırdır. 15 uygulama tablosunun modelleri, ilişkileri ve ilk Alembic migration dosyası hazırdır. Yeni kurulumda tablolar aşağıdaki migration adımıyla oluşturulur. Kayıt/giriş, current_user ve token iptali hazırdır. Auth güvenliği için ayrıca iki teknik tablo kullanılır. Spotify entegrasyonu ve sosyal API özellikleri henüz uygulanmadı.
 
 ## Gereksinimler
 
@@ -116,7 +116,7 @@ Bu adımlar bilgisayara kurulu pgAdmin içindir. Veritabanı Docker'da, pgAdmin 
 4. **Music App (Docker) → Databases → music_app → Schemas → public → Tables** yolunu açın. Gerekirse **Tables → Refresh** seçin.
 5. Sütunları görmek için tablo altındaki **Columns** bölümünü açın. Veriler için tabloya sağ tıklayıp **View/Edit Data → All Rows** seçin.
 
-Migration'dan sonra 15 uygulama tablosu ve sürüm kaydını tutan `alembic_version` görünür. Henüz kayıt eklenmediyse uygulama tablolarının boş olması normaldir.
+Güncel migration'lardan sonra 15 iş tablosu, 2 auth teknik tablosu ve sürüm kaydını tutan `alembic_version` görünür. Henüz kayıt eklenmediyse uygulama tablolarının boş olması normaldir.
 
 pgAdmin'deki `PostgreSQL 18` gibi başka bir bağlantı, bilgisayara ayrıca kurulmuş farklı bir PostgreSQL sunucusu olabilir. Biz Docker'daki PostgreSQL 17'yi kullanıyoruz. **Register Server yeni veritabanı sunucusu kurmaz; mevcut sunucuya bağlantı kaydeder.**
 
@@ -218,3 +218,93 @@ Migration dosyalarını Git'e ekleyin. Ekip arkadaşları yeni migration'ı ald�
 | API adresi undefined | `frontend/.env` içine `EXPO_PUBLIC_API_URL` yazıp Expo'yu yeniden başlatın. |
 | npm ci başarısız | Node/npm ve package.json/lockfile uyumunu kontrol edin; lockfile'ı silmeden ekip ile çözün. |
 | DB başlangıç parolası değişti ama giriş olmuyor | Başlangıç değişkenleri yalnız ilk boş volume'de uygulanır. Mevcut DB kullanıcısının parolası ayrıca güncellenmelidir. |
+
+
+## Modeller ve elle SQL sorguları
+
+SQLAlchemy modelleri `app/models` altında şema tanımı olarak kullanılır. Alembic `Base.metadata` üzerinden `revision --autogenerate` ve `alembic check` çalıştırmaya devam eder; otomatik üretilen migration mutlaka incelenir.
+
+Elle SQL yazılan API/controller işlemlerinde `app.database.connection.get_db` kullanılır; bu dependency Psycopg bağlantısı verir. `app.database.session.get_db` ise SQLAlchemy Session verir. İki bağlantı tipi birbirinin yerine kullanılmaz. Psycopg sorgularında kullanıcı girdileri `%s` parametreleriyle ayrı gönderilir. Böylece şema model tabanlı yönetilirken API sorguları elle yazılabilir.
+
+
+## Auth güvenlik akışı
+
+Kayıt/giriş ve current_user akışı Psycopg ile elle yazılmış parametreli SQL kullanır; şema ve migration'lar SQLAlchemy modelleriyle yönetilmeye devam eder.
+
+- `POST /auth/register`: Yeni hesapta **201** ve kayıt başarılı mesajı, kullanılan e-posta veya kullanıcı adında **409** ve anlaşılır uyarı döner. Kullanıcı/ID döndürmez. Bu kullanıcı deneyimi tercihi, hesap varlığının anlaşılmasına izin verir; deneme sınırları uygulanmaya devam eder. E-posta doğrulama henüz uygulanmadı.
+- `POST /auth/login`: Başarılı girişte 60 dakikalık JWT verir ve `auth_sessions` kaydı oluşturur.
+- `GET /auth/me`: İmzayı, claim'leri, kullanıcıyı ve iptal edilmemiş DB oturumunu doğrular.
+- `POST /auth/logout`: Bearer token'a ait oturumu hemen iptal eder.
+- `POST /auth/logout-all`: Giriş yapmış kullanıcının mevcut tüm oturumlarını iptal eder. Daha sonra yapılan yeni bir giriş yeni oturum açabilir.
+
+Token'ın yalnız cihazdan silinmesi yerine logout endpoint'i çağrılmalıdır. İptal, sonraki isteklerde geçerlidir; halihazırda işlemekte olan bir isteği geri alamaz. Eski, oturum kaydı olmadan üretilmiş JWT'ler reddedilir; tekrar giriş gerekir. Refresh token henüz yoktur, token süresi dolunca tekrar giriş yapılır. Frontend token'ı cihazın güvenli saklama alanında tutmalı, loglamamalıdır.
+
+`b91d62f083a4` migration'ı iki teknik tablo (`auth_sessions`, `auth_rate_limits`) ekler; toplam 17 uygulama/teknik tablo olur (ayrıca alembic_version). Kullanıcı e-postası ve adı için lower(...) benzersiz indeksleri eklenir. Harf farkıyla çakışan mevcut kullanıcılar varsa migration durur; kayıtları silmez veya birleştirmez. Eski migration'ları düzenlemeyin.
+
+### İki teknik tablo neden var?
+
+Bu tablolar sosyal özelliklerin verilerini değil, auth güvenliğinin durumunu tutar. Kayıt/giriş yapmak için teknik olarak zorunlu değiller; ancak mevcut token iptali ve deneme sınırı uygulaması bunlara bağlıdır.
+
+#### auth_sessions — Bu oturum hâlâ geçerli mi?
+
+| Alan | Anlamı |
+| --- | --- |
+| `id` | JWT içindeki benzersiz `jti` ile eşleşen oturum kimliği |
+| `user_id` | Oturumun sahibi; `users.id` foreign key'i |
+| `created_at` | Oturumun açıldığı zaman |
+| `expires_at` | Oturumun biteceği zaman |
+| `revoked_at` | İptal edilmediyse NULL, çıkış yapıldıysa iptal zamanı |
+
+Başarılı her giriş ayrı JWT ve oturum kaydı oluşturur. JWT'nin tamamı, düz parola veya parola hash'i bu tabloda tutulmaz. Korumalı istekte önce JWT doğrulanır; ardından `sub` ile kullanıcı ve `jti` ile aktif oturum bulunur. Süresi dolan veya iptal edilmiş oturum 401 döndürür.
+
+`logout` yalnız kullanılan token'ın oturumunu, `logout-all` ise kullanıcının mevcut tüm oturumlarını iptal eder. Satır hemen silinmez; `revoked_at` doldurulur. Bu kontrol olmadan token'ı telefondan silmek, ele geçirilmiş kopyasını sunucuda geçersiz kılmaz; token süresi dolana kadar kullanılabilir.
+
+#### auth_rate_limits — Çok fazla deneme yapıldı mı?
+
+| Alan | Anlamı |
+| --- | --- |
+| `key` | İşlem türü ve IP/e-posta üzerinden üretilen HMAC kimliği; ham IP/e-posta veya token değildir |
+| `attempts` | İlgili zaman penceresindeki deneme sayısı |
+| `reset_at` | Sayacın yeni pencere için sıfırlanabileceği zaman |
+
+Kayıtta ayrı bir IP sayacı; girişte hem IP hem e-posta sayacı kontrol edilir. Tek bir giriş bu nedenle birden fazla sayaç satırını etkileyebilir. `attempts=2` iki yanlış parola demek değildir; başarılı girişler de sayılır. Sayaç sınırı aşılırsa parola doğrulamasına geçmeden 429 ve `Retry-After` döner. IP sınırı önce aşılırsa hesap sayacı o istekte artırılmaz.
+
+Sayaçlar PostgreSQL'de tutulduğu için backend yeniden başlatıldığında kaybolmaz ve farklı worker'lar aynı sınırları paylaşır. Bu tablo kaldırılacaksa Redis veya API gateway gibi başka bir deneme sınırı mekanizması kurulmalıdır. Token'ın 60 dakikalık süresiyle deneme sayacının 15 dakikalık penceresi farklı ayarlardır.
+
+### Kısa işlem akışı
+
+```text
+Kayıt → IP limiti → Pydantic doğrulaması → Argon2 hash → SQL INSERT
+      → Yeni hesapsa 201; e-posta/kullanıcı adı kullanımda ise 409
+
+Giriş → IP ve hesap limiti → Kullanıcı sorgusu → Parola doğrulama
+      → auth_sessions kaydı + 60 dakikalık JWT
+
+Korumalı istek → Bearer JWT doğrulama → Kullanıcı + aktif oturum kontrolü
+              → current_user veya 401
+
+Çıkış → JWT ve oturum kontrolü → revoked_at güncellenir → 204
+      → Aynı token ile sonraki korumalı istek 401
+```
+
+Swagger'da login yanıtındaki token otomatik uygulanmaz. **Authorize** alanına yeni access_token değerini tırnaksız ve başına Bearer yazmadan girin. `/auth/me` için 200, ardından `/auth/logout` için 204 ve aynı token ile tekrar `/auth/me` için 401 beklenir.
+
+Güncelleme/kurulum sırası:
+
+```powershell
+docker compose up --build -d
+docker compose exec backend alembic upgrade head
+docker compose exec backend alembic check
+```
+
+Migration tamamlanmadan auth istekleri göndermeyin. Yeni ayarlar config varsayılanlarıyla çalışır; `.env.example` bunları gösterir. Gerçek SECRET_KEY yalnız backend `.env` içinde kalır.
+
+Deneme sınırları PostgreSQL'de atomik sayaçlarla tutulur; backend worker'ları ve yeniden başlatmalar arasında paylaşılır. Varsayılan 15 dakikalık pencerede IP başına 10 kayıt, 30 giriş ve e-posta başına 10 giriş denemesi vardır. Başarılı girişler de sayılır; limit dolunca `429` ve `Retry-After` döner. Sayaç anahtarlarında ham IP/e-posta yerine HMAC tutulur. Süresi dolan sayaçlar aralıklı ve sınırlı sayıda temizlenir. Süresi dolan oturumlar kullanıcının sonraki başarılı girişinde temizlenir; büyük dağıtımlarda periyodik temizlik ayrıca planlanmalıdır.
+
+Yerel HTTP geliştirmede `REQUIRE_HTTPS=false` kalır. **Gerçek dağıtımda TLS/HTTPS kurulmalı ve REQUIRE_HTTPS=true yapılmalıdır; bu ayar tek başına sertifika veya TLS sunucusu kurmaz.** Varsayılan Docker komutu `--no-proxy-headers` ile dışarıdan gelen forwarded başlıklarına güvenmez. TLS bir reverse proxy'de sonlandırılıyorsa yalnız gerçekten kullanılan proxy IP'lerini güvenilir kılacak Uvicorn ayarını deployment'a özel yapılandırın ve backend'e doğrudan dış erişimi kapatın. Her IP'ye (`*`) güvenmeyin. Proxy yanlış yapılandırılırsa istemci IP'si ortak görünür ve kullanıcılar aynı limiti paylaşır.
+
+Auth yanıtları `no-store` ile döner; doğrulama hataları ham parola girdisini içermez. E-posta doğrulama, parola sıfırlama, MFA ve refresh token bu değişikliğin parçası değildir.
+
+### Auth testleri
+
+Testler `backend/tests/test_auth_security.py` dosyasındadır. `requirements-dev.txt` bağımlılıklarını yüklemiş backend ortamında `python tests/test_auth_security.py` çalıştırılır. Test DB rolü CREATEDB yetkisi gerektirir. Script benzersiz isimli ayrı test DB'si oluşturur, mevcut migration'ları orada uygular, test sonunda yalnız bu DB'yi siler. Gerçek uygulama verileri üzerinde test kayıtları oluşturmaz.

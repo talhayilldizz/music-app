@@ -1,6 +1,49 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from app.routers.auth_router import router as auth_router
+from app.core.config import settings
+
 
 app = FastAPI(title="Music App API")
+
+app.include_router(auth_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(
+    request: Request,
+    exc: RequestValidationError,
+):
+    errors = [
+        {
+            "loc": error["loc"],
+            "msg": error["msg"],
+            "type": error["type"],
+        }
+        for error in exc.errors()
+    ]
+
+    return JSONResponse(
+        status_code=422,
+        content={"detail": errors},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    if settings.REQUIRE_HTTPS and request.url.scheme != "https":
+        return JSONResponse(status_code=400, content={"detail": "HTTPS bağlantısı gereklidir."}, headers={"Cache-Control": "no-store"})
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    if request.url.path.startswith("/auth"):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Pragma"] = "no-cache"
+    if settings.REQUIRE_HTTPS:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
+    return response
 
 
 @app.get("/")

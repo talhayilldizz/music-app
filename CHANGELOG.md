@@ -1,6 +1,36 @@
 # Ekip değişiklik günlüğü
 
-Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. Yeni kayıtlar en üste, bu açıklamanın altına yazılır. Her iş/commit için kısa bir kayıt yeterlidir. Bu günlük Git commit mesajının yerine geçmez.
+Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. Yeni kayıtlar en üste, bu açıklamanın altına yazılır. Aynı gün aynı geliştiricinin değişiklikleri tek tarih/isim başlığı altında biriktirilir; her iş için yeni başlık açılmaz. Bu günlük Git commit mesajının yerine geçmez.
+
+## 2026-10-31 — Talha — Auth akışı ve güvenlik düzenlemeleri
+
+### Yapılan değişiklikler
+
+- Pydantic kayıt/giriş ve yanıt şemaları, auth controller/router ve `current_user` dependency'si tamamlandı. API sorguları Psycopg üzerinden elle yazılmış parametreli SQL kullanır. Kullanıcı kimliği korumalı işlemlerde token'dan alınır; parola/hash yanıtlara eklenmez.
+- Model tabanlı Alembic düzeni korundu. `Base.metadata`, modeller, `session.py` engine/SessionLocal ve otomatik migration şablonu kullanılmaya devam eder. Yeni `connection.py` ise Psycopg bağlantısı verir; bu iki bağlantı tipi birbirinin yerine kullanılmaz. ORM'den tamamen ayrılmak için yapılan commit edilmemiş düzenleme geri alındı.
+- JWT `jti` ile sunucuda oturum kontrolü, `/auth/logout` ve `/auth/logout-all` eklendi. Eski, DB oturum kaydı olmayan tokenlar geçersizdir. Token süresi config, yerel `.env` ve `.env.example` içinde 60 dakikaya çıkarıldı; önceden üretilen tokenların süresi değişmez.
+- Kayıt parolası 8–128 karakter olarak ayarlandı. Girişte mevcut parolanın doğrulanması sürer.
+- PostgreSQL tabanlı atomik IP/hesap deneme sınırları ve `429`/`Retry-After` yanıtları eklendi. Deneme penceresi 15 dakika kaldı: IP başına 10 kayıt, IP başına 30 giriş ve hesap başına 10 giriş. Başarılı girişler de sayılır. Ham IP/e-posta yerine HMAC sayaç anahtarları tutulur.
+- `b91d62f083a4` migration'ı `auth_sessions`, `auth_rate_limits` ve lower(email)/lower(username) benzersiz indekslerini ekler. Kullanıcı verileri korunur; harf duyarsız çakışma varsa migration durur. İlk 15 iş tablosuna iki auth teknik tablosu eklenmiştir.
+- Son kayıt davranışı: başarılı kayıtta **201**, kullanılan e-posta veya kullanıcı adında **409** ve anlaşılır uyarı döner. `INSERT ... ON CONFLICT DO NOTHING RETURNING id` eşzamanlı çakışmaları da ele alır. Kullanıcı isteğiyle önceki ortak 202 yanıtı kaldırıldı; bu tercih hesap varlığının anlaşılmasına izin verir. Deneme sınırları korunur.
+- Auth yanıtlarına `no-store`, doğrulama hatalarında ham girdinin çıkarılması, isteğe bağlı HTTPS zorunluluğu ve Docker'da güvenilmeyen forwarded başlıklarını kapatan ayar eklendi. Refresh token, e-posta doğrulama, parola sıfırlama ve MFA henüz yoktur.
+- README'ye iki teknik tablonun alanları/mantığı, kayıt-giriş-current_user-çıkış akışı, bağlantı türleri, kurulum ve Swagger Authorize adımları eklendi. CHANGELOG'daki bugüne ait ayrı kayıtlar bu günlük başlıkta birleştirildi.
+
+### Yapılan kontroller
+
+- Ayrı, geçici PostgreSQL DB'sinde 11 entegrasyon testi geçti: kayıt/giriş, Argon2 hash, geçersiz/süresi dolmuş/kayıtsız JWT, logout sonrası replay reddi, tüm oturumların iptali, IP/hesap ve eşzamanlı sayaç sınırları, harf duyarsız kayıt, parola girdisinin hata yanıtından çıkarılması ve HTTPS kapısı doğrulandı. Test DB'si kaldırıldı; uygulama DB'sine test kullanıcısı yazılmadı.
+- Son kayıt davranışı için testler güncellenip tekrar geçti: aynı bilgi, yalnız e-posta ve yalnız kullanıcı adı çakışmaları 409 döndü; eşzamanlı iki kayıtta yalnız biri 201, diğeri 409 oldu.
+- Migration sırasında mevcut kullanıcı kaydının korunduğu test edildi. Migration yerel DB'ye uygulandı; `alembic check` model/DB farkı bulmadı. Çalışan API'de OpenAPI 200 ve kimliksiz `/auth/me` için 401/no-store doğrulandı.
+- Parola sınır testinde 7 karakter reddedildi, 8 kabul edildi. Backend yeniden oluşturulduktan sonra JWT exp-iat farkı 3600 saniye olarak doğrulandı; anahtar/token çıktıya yazılmadı.
+- README açıklamaları kod ve doğrulama sonuçlarıyla karşılaştırıldı. Yalnız dokümantasyon düzenlemeleri için uygulama testleri tekrar çalıştırılmadı.
+
+### Ekip için uygulanacak adımlar
+
+- Güncel kodla `docker compose up --build -d`, ardından `docker compose exec backend alembic upgrade head` çalıştırın. Yeni head `b91d62f083a4`; `alembic current` ve `alembic check` ile kontrol edin. Veritabanını sıfırlamayın veya aynı değişiklik için tekrar revision üretmeyin.
+- Yerel backend `.env` dosyanızda `ACCESS_TOKEN_EXPIRE_MINUTES=60` kullanın. Ortam değişiklikleri için `docker compose up -d --force-recreate backend` çalıştırın. Gerçek `SECRET_KEY` paylaşmayın; herkes kendi anahtarını üretmeli. Yeni token süresi için tekrar giriş yapın.
+- Frontend'de kayıt için 201 başarı, 409 ise `detail` uyarısı olarak gösterilmeli; eski 202 beklentisi kaldırılmalı. Swagger'da login sonrası access_token'ı Authorize alanına girin. `/me` için 200, logout için 204, aynı token ile tekrar `/me` için 401 beklenir.
+- Yeni sorgularda `app.database.connection.get_db` kullanın. Şema değişikliklerini modellerde yapıp `alembic revision --autogenerate -m "açıklama"` ile üretin ve uygulamadan önce inceleyin.
+- Testler için `requirements-dev.txt` ve test dosyasındaki ayrı DB talimatını izleyin. Üretimde TLS kurulup `REQUIRE_HTTPS=true` yapılmalı; yerel HTTP ayarı üretime doğrudan taşınmamalı.
 
 ## 2026-10-30 — Talha — Primary key adlarının id olarak düzenlenmesi
 
@@ -16,7 +46,7 @@ Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. 
 
 ## Kayıt şablonu
 
-Aşağıdaki şablonu kopyalayıp doldurun. Aynı gün yapılan işler için ayrı kayıt açabilirsiniz.
+Aşağıdaki şablonu kopyalayıp doldurun. Aynı gün kendi adınıza açılmış bir kayıt varsa yeni başlık açmak yerine o kaydı güncelleyin.
 
 ```markdown
 ## YYYY-AA-GG — Ad Soyad — Kısa başlık

@@ -6,6 +6,7 @@ Bu dosya proje kökündeki ortak geliştirme kurallarını tanımlar. Alt klasö
 
 - Her geliştirici commit oluşturmadan önce kökteki `CHANGELOG.md` dosyasına yaptığı işi ekler.
 - Günlük kaydı ilgili kod değişikliğiyle aynı commit içinde bulunur.
+- Aynı gün aynı geliştiricinin işleri CHANGELOG içinde tek tarih/isim başlığı altında biriktirilir; her değişiklik için ayrı başlık açılmaz. Başka geliştiricilerin kayıtları korunur.
 - Kayıtta tarih, geliştiricinin adı, değişiklik özeti ve gerçekten yapılan kontroller belirtilir.
 - Migration, yeni bağımlılık veya ortam değişkeni varsa ekip arkadaşının uygulaması gereken adımlar da yazılır.
 - Henüz yapılmayan testler başarılı gösterilmez. Çalıştırılmayan kontroller açıkça belirtilir.
