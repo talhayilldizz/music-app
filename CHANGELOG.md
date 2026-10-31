@@ -2,6 +2,35 @@
 
 Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. Yeni kayıtlar en üste, bu açıklamanın altına yazılır. Aynı gün aynı geliştiricinin değişiklikleri tek tarih/isim başlığı altında biriktirilir; her iş için yeni başlık açılmaz. Bu günlük Git commit mesajının yerine geçmez.
 
+## 2026-10-31 — Emir Peker — Profil ekranları ve Expo Web desteği
+
+### Yapılan değişiklikler
+
+- React Native üzerinde kullanıcı profilini görüntüleme ekranı (`ProfileScreen.tsx`) geliştirildi. Profil fotoğrafı, kullanıcı adı, biyografi, takipçi/takip edilen sayıları ve şarkı gönderileri eklendi.
+- Profil fotoğrafı için bulanık arka planlı, yuvarlak ve kapatılabilir büyük önizleme eklendi.
+- `EditProfileScreen.tsx` ile kullanıcı adı, e-posta, biyografi ve profil fotoğrafı düzenleme formu oluşturuldu. Alan doğrulamaları, karakter sınırı, kaydetme/iptal ve yüklenme durumları eklendi.
+- `App.tsx` üzerinden profil görüntüleme ve düzenleme ekranları arasında geçiş sağlandı. Değişiklikler şimdilik yalnızca React state içinde tutuluyor; backend veya veritabanına kaydedilmiyor.
+- Tasarım önizlemesi için rozetler, müzik türleri, paylaşım serisi ve gönderi sekmeleri eklendi. Backend'i bulunmayan özelliklerde örnek veriler kullanılıyor.
+- Expo Web desteği için `react-dom`, `react-native-web` ve `@expo/metro-runtime` bağımlılıkları kuruldu. Profil fotoğrafı seçimi için `expo-image-picker`, bulanıklık için `expo-blur` kullanıldı.
+
+### Yapılan kontroller
+
+- `npm run typecheck`: PASS.
+- `npm run lint`: PASS.
+- Expo Web uygulaması Safari üzerinde başarıyla açıldı.
+- Safari Hassas Tasarım Modu'nda 393 × 852 px mobil yerleşim kontrol edildi; belirgin taşma görülmedi.
+- Profil düzenleme ekranında kullanıcı adı ve biyografi değişikliklerinin kaydetme sonrasında profil ekranına yansıdığı doğrulandı.
+- Önceki cihaz testlerinde fotoğraf seçme, iptal ve kullanıcı adı doğrulama davranışları kontrol edildi.
+- Gerçek API entegrasyonu ve veritabanına kalıcı kayıt henüz test edilmedi.
+- Paket kurulumu sırasında 25 npm audit bulgusu raporlandı (1 düşük, 22 orta, 2 yüksek); güvenlik değerlendirmesi henüz tamamlanmadı.
+
+### Ekip için uygulanacak adımlar
+
+- Frontend bağımlılıklarını `cd frontend && npm ci` ile kurun.
+- Web sürümünü `npm run web` ile başlatabilirsiniz.
+- Bu frontend değişiklikleri için yeni veritabanı migration'ı veya ortam değişkeni gerekmiyor.
+- Profil verileri mock/state tabanlıdır. Gerçek kullanıcı bilgileri için auth ve profil API entegrasyonu ayrıca yapılmalıdır.
+
 ## 2026-10-31 — Talha — Auth akışı ve güvenlik düzenlemeleri
 
 ### Yapılan değişiklikler
