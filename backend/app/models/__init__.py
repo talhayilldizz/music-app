@@ -1,5 +1,7 @@
 """Import all models to register their tables and ORM relationships."""
 
+from app.models.auth_session import AuthSession
+from app.models.auth_rate_limit import AuthRateLimit
 from app.models.user import User
 from app.models.spotify_accounts import SpotifyAccount
 from app.models.music_profile import MusicProfile
@@ -17,6 +19,8 @@ from app.models.badges import Badge
 from app.models.user_badge import UserBadge
 
 __all__ = [
+    "AuthSession",
+    "AuthRateLimit",
     "User",
     "SpotifyAccount",
     "MusicProfile",

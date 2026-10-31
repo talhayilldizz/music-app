@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 
 
-from sqlalchemy import DateTime, String, Text, func
+from sqlalchemy import DateTime, Index, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -35,13 +35,11 @@ class User(Base):
 
     username: Mapped[str] = mapped_column(
         String(30),
-        unique=True,
         nullable=False,
     )
 
     email: Mapped[str] = mapped_column(
         String(255),
-        unique=True,
         nullable=False,
     )
 
@@ -125,3 +123,7 @@ class User(Base):
         back_populates="user",
         foreign_keys="UserBadge.user_id",
     )
+
+
+Index("uq_users_email_lower", func.lower(User.email), unique=True)
+Index("uq_users_username_lower", func.lower(User.username), unique=True)
