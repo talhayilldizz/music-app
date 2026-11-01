@@ -2,6 +2,7 @@ import { useRef, useState, type ComponentRef } from "react";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import {
+  Keyboard,
   Pressable,
   StyleSheet,
   Text,
@@ -88,6 +89,7 @@ export default function RegisterScreen({
         password,
       });
       setIsRegistered(true);
+      Keyboard.dismiss();
       setPassword("");
       setConfirmPassword("");
     } catch (caughtError) {
@@ -136,14 +138,32 @@ export default function RegisterScreen({
       </View>
 
       {isRegistered ? (
-        <View style={styles.successCard}>
-          <Ionicons name="checkmark-circle" size={58} color="#C6ACFF" />
-          <Text style={styles.heading}>Kayıt başarılı!</Text>
-          <Text style={styles.subtitle}>
-            Hesabın oluşturuldu. Şimdi giriş yapabilirsin.
+        <LinearGradient colors={["#262039", "#171722", "#14151F"]} style={styles.successCard}>
+          <View style={styles.successIconRing}>
+            <LinearGradient colors={["#DCC4FF", "#9B72F8"]} style={styles.successIcon}>
+              <Ionicons name="checkmark" size={44} color="#291C43" />
+            </LinearGradient>
+          </View>
+          <Text style={styles.successEyebrow}>KAYIT TAMAMLANDI</Text>
+          <Text style={styles.successTitle} accessibilityRole="header">İyi ki geldin!</Text>
+          <Text style={styles.successDescription}>
+            Hesabın hazır. Giriş yap, müziğinle kendini anlat.
           </Text>
-          <AuthButton title="Giriş Yap" onPress={onGoToLogin} variant="register" />
-        </View>
+          <View style={styles.successAccount}>
+            <View style={styles.successAvatar}>
+              <Ionicons name="musical-notes-outline" size={23} color="#CDB6FF" />
+            </View>
+            <View style={styles.successAccountText}>
+              <Text style={styles.successUsername}>@{username.trim().toLowerCase()}</Text>
+              <Text style={styles.successEmail}>{email.trim().toLowerCase()}</Text>
+            </View>
+            <Ionicons name="checkmark-circle" size={21} color="#B9A1ED" />
+          </View>
+          <View style={styles.successAction}>
+            <AuthButton title="Giriş Yap" onPress={onGoToLogin} variant="register" />
+          </View>
+          <Text style={styles.successFootnote}>Bir sonraki favori şarkın seni bekliyor.</Text>
+        </LinearGradient>
       ) : (
         <>
           <Text style={styles.heading}>Aramıza Katıl</Text>
@@ -413,5 +433,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   footerBadgeText: { color: "#A49EB3", fontSize: 11 },
-  successCard: { paddingTop: 75, paddingBottom: 75, alignItems: "center" },
+  successCard: {
+    paddingHorizontal: 22, paddingVertical: 36, marginVertical: 24,
+    alignItems: "center", borderRadius: 28, borderWidth: 1, borderColor: "#3C3151",
+  },
+  successIconRing: {
+    padding: 12, borderRadius: 60, borderWidth: 1, borderColor: "#504065",
+    backgroundColor: "#30253F", marginBottom: 28,
+  },
+  successIcon: { width: 80, height: 80, borderRadius: 40, alignItems: "center", justifyContent: "center" },
+  successEyebrow: { color: "#BCA4E5", fontSize: 10, fontWeight: "700", letterSpacing: 2, marginBottom: 12 },
+  successTitle: { color: authColors.text, fontSize: 32, fontWeight: "800", textAlign: "center", letterSpacing: -0.7 },
+  successDescription: { color: "#B8B1C9", fontSize: 15, lineHeight: 23, textAlign: "center", marginTop: 12 },
+  successAccount: {
+    width: "100%", flexDirection: "row", alignItems: "center", gap: 12,
+    padding: 14, borderRadius: 16, backgroundColor: "#242131", marginTop: 28,
+    borderWidth: 1, borderColor: "#363044",
+  },
+  successAvatar: { width: 42, height: 42, borderRadius: 13, backgroundColor: "#39304D", alignItems: "center", justifyContent: "center" },
+  successAccountText: { flex: 1, minWidth: 0 },
+  successUsername: { color: "#F2EBFF", fontSize: 14, fontWeight: "700" },
+  successEmail: { color: "#A7A0B7", fontSize: 12, marginTop: 4 },
+  successAction: { width: "100%" },
+  successFootnote: { color: "#8E879F", fontSize: 11, lineHeight: 17, textAlign: "center", marginTop: 18 },
 });

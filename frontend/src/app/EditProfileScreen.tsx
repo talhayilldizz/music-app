@@ -114,10 +114,10 @@ export default function EditProfileScreen({
         bio: normalizedBio,
         avatarUrl,
       });
-    } catch {
+    } catch (error) {
       Alert.alert(
         "Güncelleme başarısız",
-        "Bilgilerin kaydedilemedi. Tekrar deneyebilirsin."
+        error instanceof Error ? error.message : "Bilgilerin kaydedilemedi. Tekrar deneyebilirsin."
       );
     } finally {
       setIsSaving(false);
