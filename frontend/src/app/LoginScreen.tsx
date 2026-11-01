@@ -2,7 +2,6 @@ import { useRef, useState, type ComponentRef } from "react";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import {
-    Pressable,
     StyleSheet,
     Text,
     TextInput,
@@ -172,34 +171,6 @@ export default function LoginScreen({
                     loading={isSubmitting}
                 />
 
-                <View style={styles.divider}>
-                    <View style={styles.dividerLine} />
-                    <Text style={styles.dividerText}>VEYA</Text>
-                    <View style={styles.dividerLine} />
-                </View>
-
-                <View style={styles.socialRow}>
-                    <Pressable
-                        disabled
-                        accessibilityRole="button"
-                        accessibilityState={{ disabled: true }}
-                        style={styles.socialButton}
-                    >
-                        <Ionicons name="logo-apple" size={22} color="#F6F6FA" />
-                        <Text style={styles.socialText}>Apple</Text>
-                    </Pressable>
-                    <Pressable
-                        disabled
-                        accessibilityRole="button"
-                        accessibilityState={{ disabled: true }}
-                        style={styles.socialButton}
-                    >
-                        <Ionicons name="logo-google" size={20} color="#F6F6FA" />
-                        <Text style={styles.socialText}>Google</Text>
-                    </Pressable>
-                </View>
-                <Text style={styles.socialNote}>Sosyal giriş seçenekleri yakında</Text>
-
                 <AuthSwitch
                     text="Henüz bir hesabın yok mu?"
                     link="Kayıt Ol"
@@ -289,39 +260,6 @@ const styles = StyleSheet.create({
     label: { color: "#F2F0F9", fontSize: 14, fontWeight: "700" },
     required: { color: "#89869B", fontSize: 12 },
     unavailable: { color: "#8F82AB", fontSize: 12 },
-    divider: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 12,
-        marginTop: 27,
-        marginBottom: 18,
-    },
-    dividerLine: { height: 1, flex: 1, backgroundColor: "#292A36" },
-    dividerText: {
-        color: "#9290A3",
-        fontWeight: "700",
-        fontSize: 12,
-        letterSpacing: 1,
-    },
-    socialRow: { flexDirection: "row", gap: 12 },
-    socialButton: {
-        flex: 1,
-        minHeight: 51,
-        flexDirection: "row",
-        justifyContent: "center",
-        alignItems: "center",
-        gap: 9,
-        borderRadius: 13,
-        backgroundColor: "#22232D",
-        opacity: 0.68,
-    },
-    socialText: { color: "#F6F6FA", fontWeight: "700", fontSize: 15 },
-    socialNote: {
-        marginTop: 8,
-        textAlign: "center",
-        color: "#777387",
-        fontSize: 11,
-    },
     privacyRow: {
         marginTop: 20,
         alignSelf: "center",

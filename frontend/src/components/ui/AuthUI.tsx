@@ -1,4 +1,4 @@
-import { useState, type ComponentProps, type ComponentRef, type ReactNode, type Ref } from "react";
+import { useImperativeHandle, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type Ref } from "react";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import {
@@ -64,12 +64,19 @@ export function AuthField({
   inputRef?: Ref<ComponentRef<typeof TextInput>>;
 }) {
   const [isFocused, setIsFocused] = useState(false);
+  const fieldRef = useRef<ComponentRef<typeof TextInput>>(null);
+  useImperativeHandle(inputRef, () => fieldRef.current!);
 
   return (
     <View style={[ui.fieldGroup, !label && { marginTop: 9 }]}>
       {label ? <Text style={ui.fieldLabel}>{label}</Text> : null}
 
-      <View style={[ui.fieldBox, isFocused && ui.fieldBoxFocused]}>
+      <Pressable
+        accessible={false}
+        disabled={inputProps.editable === false}
+        onPress={() => fieldRef.current?.focus()}
+        style={[ui.fieldBox, isFocused && ui.fieldBoxFocused]}
+      >
         <Ionicons
           name={icon}
           size={20}
@@ -78,7 +85,7 @@ export function AuthField({
 
         <TextInput
           {...inputProps}
-          ref={inputRef}
+          ref={fieldRef}
           style={[
             ui.fieldInput,
             Platform.OS === "web" && ui.webInput,
@@ -98,7 +105,7 @@ export function AuthField({
         />
 
         {accessory}
-      </View>
+      </Pressable>
 
       {helper ? <Text style={ui.helper}>{helper}</Text> : null}
     </View>

@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { BlurView } from "expo-blur";
 import {
   Image,
@@ -195,35 +196,28 @@ export default function ProfileScreen({
               </Text>
             </Pressable>
 
-            <View style={styles.compatibilityCard}>
-              <Text style={styles.compatibilityLabel}>
-                Örnek uyum
-              </Text>
-              <Text style={styles.compatibilityValue}>
-                %84
-              </Text>
-            </View>
           </View>
         </View>
 
-        {/* GUNLUK PAYLASIM SERISI */}
-        <View style={styles.streakCard}>
-          <View style={styles.streakIcon}>
-            <Text style={styles.streakIconText}>⚡</Text>
+        <View style={styles.spotifyCard}>
+          <View style={styles.spotifyIcon}>
+            <Ionicons name="musical-notes" size={28} color="#1ED760" />
           </View>
-
-          <View style={styles.streakContent}>
-            <Text style={styles.streakTitle}>
-              18 Günlük Paylaşım Serisi
-            </Text>
-            <Text style={styles.streakDescription}>
-              Düzenli paylaşım serin burada görünecek.
-            </Text>
+          <View style={styles.spotifyContent}>
+            <Text style={styles.spotifyTitle}>Müziğini profiline taşı</Text>
+            <Text style={styles.spotifyDescription}>Spotify hesabını bağla, müzik zevkini paylaş.</Text>
           </View>
-
-          <Text style={styles.demoIndicator}>DEMO</Text>
+          <Pressable
+            disabled
+            accessibilityRole="button"
+            accessibilityLabel="Spotify bağla, yakında"
+            accessibilityState={{ disabled: true }}
+            style={styles.spotifyButton}
+          >
+            <Text style={styles.spotifyButtonText}>Spotify Bağla</Text>
+            <Text style={styles.spotifySoon}>Yakında</Text>
+          </Pressable>
         </View>
-
         {/* ROZETLER */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>
@@ -640,69 +634,24 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "700",
   },
-  compatibilityCard: {
-    minWidth: 100,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#292041",
+  spotifyCard: {
+    marginTop: 14, padding: 16, borderRadius: 18,
+    backgroundColor: "#15251E", borderWidth: 1, borderColor: "#294536",
+    flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 12,
   },
-  compatibilityLabel: {
-    color: "#B69AFF",
-    fontSize: 10,
+  spotifyIcon: {
+    width: 46, height: 46, borderRadius: 14, backgroundColor: "#203A2B",
+    alignItems: "center", justifyContent: "center",
   },
-  compatibilityValue: {
-    color: "#D4BDFF",
-    fontSize: 17,
-    fontWeight: "800",
-    marginTop: 2,
+  spotifyContent: { flex: 1, minWidth: 150 },
+  spotifyTitle: { color: "#ECF8F0", fontSize: 14, fontWeight: "700" },
+  spotifyDescription: { color: "#9DB5A6", fontSize: 12, lineHeight: 18, marginTop: 4 },
+  spotifyButton: {
+    paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12,
+    backgroundColor: "#244A32", alignItems: "center", minHeight: 46,
   },
-
-  // GUNLUK SERI
-  streakCard: {
-    marginTop: 14,
-    borderRadius: 16,
-    backgroundColor: "#292230",
-    padding: 15,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    borderWidth: 1,
-    borderColor: "#493547",
-  },
-  streakIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: "#493044",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  streakIconText: {
-    fontSize: 23,
-    color: "#FFBA6B",
-  },
-  streakContent: {
-    flex: 1,
-  },
-  streakTitle: {
-    color: "#F2B36C",
-    fontWeight: "700",
-    fontSize: 13,
-  },
-  streakDescription: {
-    color: "#C2ACB4",
-    fontSize: 11,
-    marginTop: 5,
-    lineHeight: 16,
-  },
-  demoIndicator: {
-    color: "#9F8392",
-    fontSize: 9,
-    fontWeight: "700",
-  },
-
+  spotifyButtonText: { color: "#A9E7BC", fontSize: 12, fontWeight: "700" },
+  spotifySoon: { color: "#8FB79B", fontSize: 10, marginTop: 3 },
   // BOLUM BASLIKLARI
   sectionHeader: {
     flexDirection: "row",
