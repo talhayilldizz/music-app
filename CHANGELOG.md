@@ -2,7 +2,41 @@
 
 Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. Yeni kayıtlar en üste, bu açıklamanın altına yazılır. Aynı gün aynı geliştiricinin değişiklikleri tek tarih/isim başlığı altında biriktirilir; her iş için yeni başlık açılmaz. Bu günlük Git commit mesajının yerine geçmez.
 
-## 2026-10-31 — Emir Peker — Profil ekranları ve Expo Web desteği
+
+## 2026-11-01 — Emir Peker — Auth ekranlarının tasarlanması
+
+### Yapılan değişiklikler
+
+- React Native ve TypeScript ile `LoginScreen.tsx` ve `RegisterScreen.tsx` geliştirildi.
+- Login ekranına e-posta, şifre, şifre göster/gizle, hata mesajları ve yüklenme durumu eklendi.
+- Register ekranına kullanıcı adı, e-posta, şifre, şifre tekrarı ve form doğrulamaları eklendi.
+- Ortak tasarım bileşenleri `AuthUI.tsx` dosyasında toplandı.
+- Mor/lavanta renk paleti, gradyan butonlar ve ikonlu giriş alanları oluşturuldu.
+- Textbox odaklanma görünümü web ve mobil platformlar dikkate alınarak düzenlendi.
+- `App.tsx` üzerinden Login, Register ve geliştirici profil önizlemesi arasında geçiş sağlandı.
+- Gerçek backend bağlantısı yapılmadı; `onSubmit` callback arayüzleri entegrasyona hazır bırakıldı.
+- Apple/Google ile giriş ve şifre sıfırlama özellikleri henüz aktif değildir.
+
+### Yapılan kontroller
+
+- `npm run typecheck`: PASS.
+- `npm run lint`: PASS.
+- Safari üzerinde 393 × 852 px mobil görünüm kontrol edildi.
+- Login ve Register ekranları arasındaki geçişler doğrulandı.
+- Boş alan, geçersiz e-posta, kısa şifre ve eşleşmeyen şifre senaryoları test edildi.
+- API bağlantısı bulunmadığında uygun hata mesajlarının gösterildiği doğrulandı.
+- Fiziksel Android/iOS cihazında klavye davranışı henüz test edilmedi.
+
+### Ekip için uygulanacak adımlar
+
+- Frontend bağımlılıklarını `cd frontend && npm ci` ile kurun.
+- Auth tasarımında `expo-linear-gradient` ve `@react-native-vector-icons/ionicons` kullanılıyor.
+- Gerçek kayıt ve giriş API entegrasyonu, JWT saklama ve oturum yönetimi ayrı görev kapsamında yapılacak.
+- Backend şemaları veya veritabanı için yeni migration gerekmiyor.
+- Apple/Google girişi ve şifre sıfırlama özellikleri ayrıca geliştirilmelidir.
+
+
+## 2026-10-31 — Emir Peker — Profil ekranları, Expo Web ve profil güncelleme API'si
 
 ### Yapılan değişiklikler
 
@@ -31,7 +65,7 @@ Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. 
 - Safari Hassas Tasarım Modu'nda 393 × 852 px mobil yerleşim kontrol edildi; belirgin taşma görülmedi.
 - Profil düzenleme ekranında kullanıcı adı ve biyografi değişikliklerinin kaydetme sonrasında profil ekranına yansıdığı doğrulandı.
 - Önceki cihaz testlerinde fotoğraf seçme, iptal ve kullanıcı adı doğrulama davranışları kontrol edildi.
-- Gerçek API entegrasyonu ve veritabanına kalıcı kayıt henüz test edilmedi.
+- Frontend'in gerçek API entegrasyonu ve UI üzerinden PostgreSQL'e kalıcı kayıt işlemi henüz test edilmedi. Backend API'sinin veritabanına kalıcı kayıt yaptığı doğrulandı.
 - Paket kurulumu sırasında 25 npm audit bulgusu raporlandı (1 düşük, 22 orta, 2 yüksek); güvenlik değerlendirmesi henüz tamamlanmadı.
 
 ### Ekip için uygulanacak adımlar
