@@ -1,6 +1,6 @@
+import { authPalette as palette } from "../../constants/authPalette";
 import { useImperativeHandle, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type Ref } from "react";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
-import { LinearGradient } from "expo-linear-gradient";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -16,15 +16,14 @@ import {
 } from "react-native";
 
 export const authColors = {
-  background: "#0D0E15",
-  field: "#20212A",
-  fieldBorder: "#303140",
-  text: "#F7F5FD",
-  muted: "#A7A6B7",
-  purple: "#B99AFF",
-  purpleStrong: "#9B72F8",
-  error: "#FF9BAA",
-  gold: "#FFC27A",
+  background: palette.charcoal,
+  field: palette.surface,
+  fieldBorder: palette.border,
+  text: palette.text,
+  muted: palette.muted,
+  accent: palette.accent,
+  error: palette.error,
+  gold: palette.peach,
 } as const;
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
@@ -80,7 +79,7 @@ export function AuthField({
         <Ionicons
           name={icon}
           size={20}
-          color={isFocused ? authColors.purple : "#8F8DA4"}
+          color={isFocused ? authColors.accent : palette.subtle}
         />
 
         <TextInput
@@ -90,10 +89,10 @@ export function AuthField({
             ui.fieldInput,
             Platform.OS === "web" && ui.webInput,
           ]}
-          placeholderTextColor="#777684"
+          placeholderTextColor={palette.subtle}
           autoCorrect={false}
           underlineColorAndroid="transparent"
-          selectionColor={authColors.purple}
+          selectionColor={authColors.accent}
           onFocus={(event) => {
             setIsFocused(true);
             onFocus?.(event);
@@ -134,7 +133,7 @@ export function PasswordToggle({
       <Ionicons
         name={visible ? "eye-off-outline" : "eye-outline"}
         size={22}
-        color="#A8A1C8"
+        color={palette.muted}
       />
     </Pressable>
   );
@@ -145,7 +144,7 @@ export function AuthButton({
   onPress,
   loading,
   disabled,
-  variant = "login",
+  variant: _variant = "login",
 }: {
   title: string;
   onPress: () => void;
@@ -163,30 +162,21 @@ export function AuthButton({
       accessibilityState={{ disabled: blocked, busy: Boolean(loading) }}
       style={({ pressed }) => [
         ui.buttonWrapper,
-        variant === "login" && ui.loginGlow,
+
         pressed && !blocked && { opacity: 0.9 },
         blocked && { opacity: 0.65 },
       ]}
     >
-      <LinearGradient
-        colors={
-          variant === "login"
-            ? ["#C49AFF", "#8A4FE6"]
-            : ["#DCC4FF", "#C2A5F9"]
-        }
-        start={{ x: 0, y: 0.5 }}
-        end={{ x: 1, y: 0.5 }}
-        style={ui.buttonGradient}
-      >
+      <View style={ui.buttonGradient}>
         {loading ? (
-          <ActivityIndicator color="#241539" />
+          <ActivityIndicator color="#201B14" />
         ) : (
           <View style={ui.buttonTextRow}>
             <Text style={ui.buttonText}>{title}</Text>
-            <Ionicons name="arrow-forward" size={20} color="#2B1D47" />
+            <Ionicons name="arrow-forward" size={20} color="#201B14" />
           </View>
         )}
-      </LinearGradient>
+      </View>
     </Pressable>
   );
 }
@@ -233,37 +223,37 @@ export const ui = StyleSheet.create({
   scroll: {
     flexGrow: 1,
     justifyContent: "center",
-    paddingHorizontal: 25,
-    paddingVertical: 28,
+    paddingHorizontal: 24,
+    paddingVertical: 36,
   },
   inner: {
     width: "100%",
-    maxWidth: 440,
+    maxWidth: 420,
     alignSelf: "center",
   },
   fieldGroup: {
     marginTop: 20,
   },
   fieldLabel: {
-    color: "#EEEAF7",
+    color: palette.text,
     fontSize: 14,
     fontWeight: "600",
     marginBottom: 10,
   },
   fieldBox: {
-    minHeight: 62,
+    minHeight: 58,
     paddingHorizontal: 17,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     backgroundColor: authColors.field,
-    borderRadius: 16,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: authColors.fieldBorder,
   },
   fieldBoxFocused: {
-    borderColor: "#B99AFF",
-    shadowColor: "#B99AFF",
+    borderColor: palette.accent,
+    shadowColor: palette.accent,
     shadowOpacity: 0.12,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 0 },
@@ -271,7 +261,7 @@ export const ui = StyleSheet.create({
   fieldInput: {
     flex: 1,
     minWidth: 0,
-    minHeight: 58,
+    minHeight: 54,
     fontSize: 15,
     paddingVertical: 12,
     color: authColors.text,
@@ -280,7 +270,7 @@ export const ui = StyleSheet.create({
     outlineStyle: "none",
   } as unknown as TextStyle,
   helper: {
-    color: "#8E8C9F",
+    color: palette.subtle,
     fontSize: 12,
     lineHeight: 19,
     marginTop: 7,
@@ -296,18 +286,12 @@ export const ui = StyleSheet.create({
   },
   buttonWrapper: {
     marginTop: 26,
-    borderRadius: 17,
-  },
-  loginGlow: {
-    shadowColor: "#A870FF",
-    shadowOpacity: 0.4,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 7 },
-    elevation: 9,
+    borderRadius: 12,
   },
   buttonGradient: {
-    minHeight: 64,
-    borderRadius: 17,
+    backgroundColor: palette.accent,
+    minHeight: 58,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -318,7 +302,7 @@ export const ui = StyleSheet.create({
     gap: 12,
   },
   buttonText: {
-    color: "#281B43",
+    color: "#201B14",
     fontSize: 17,
     fontWeight: "800",
   },
@@ -334,9 +318,9 @@ export const ui = StyleSheet.create({
     fontSize: 14,
   },
   switchLink: {
-    color: authColors.purple,
+    color: authColors.accent,
     fontWeight: "700",
     fontSize: 14,
-    textDecorationLine: "underline",
+
   },
 });

@@ -1,3 +1,4 @@
+import { authPalette as palette } from "../constants/authPalette";
 import { useRef, useState, type ComponentRef } from "react";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -123,14 +124,14 @@ export default function RegisterScreen({
           accessibilityLabel="Giriş ekranına geri dön"
           style={styles.backButton}
         >
-          <Ionicons name="chevron-back" size={24} color="#EEEAF8" />
+          <Ionicons name="chevron-back" size={24} color={palette.text} />
         </Pressable>
         <View style={styles.wordmark}>
           <LinearGradient
-            colors={["#8C5CEC", "#4F92E7"]}
+            colors={[palette.accent, palette.accent]}
             style={styles.wordmarkIcon}
           >
-            <Ionicons name="pulse" size={17} color="#FFFFFF" />
+            <Ionicons name="pulse" size={17} color={palette.charcoal} />
           </LinearGradient>
           <Text style={styles.wordmarkText}>MUSIC APP</Text>
         </View>
@@ -138,10 +139,10 @@ export default function RegisterScreen({
       </View>
 
       {isRegistered ? (
-        <LinearGradient colors={["#262039", "#171722", "#14151F"]} style={styles.successCard}>
+        <LinearGradient colors={[palette.surface, palette.charcoal, palette.charcoal]} style={styles.successCard}>
           <View style={styles.successIconRing}>
-            <LinearGradient colors={["#DCC4FF", "#9B72F8"]} style={styles.successIcon}>
-              <Ionicons name="checkmark" size={44} color="#291C43" />
+            <LinearGradient colors={[palette.mint, palette.mint]} style={styles.successIcon}>
+              <Ionicons name="checkmark" size={44} color={palette.charcoal} />
             </LinearGradient>
           </View>
           <Text style={styles.successEyebrow}>KAYIT TAMAMLANDI</Text>
@@ -151,13 +152,13 @@ export default function RegisterScreen({
           </Text>
           <View style={styles.successAccount}>
             <View style={styles.successAvatar}>
-              <Ionicons name="musical-notes-outline" size={23} color="#CDB6FF" />
+              <Ionicons name="musical-notes-outline" size={23} color={palette.accent} />
             </View>
             <View style={styles.successAccountText}>
               <Text style={styles.successUsername}>@{username.trim().toLowerCase()}</Text>
               <Text style={styles.successEmail}>{email.trim().toLowerCase()}</Text>
             </View>
-            <Ionicons name="checkmark-circle" size={21} color="#B9A1ED" />
+            <Ionicons name="checkmark-circle" size={21} color={palette.accent} />
           </View>
           <View style={styles.successAction}>
             <AuthButton title="Giriş Yap" onPress={onGoToLogin} variant="register" />
@@ -166,9 +167,10 @@ export default function RegisterScreen({
         </LinearGradient>
       ) : (
         <>
-          <Text style={styles.heading}>Aramıza Katıl</Text>
+          <Text style={styles.eyebrowText}>YENİ BİR HESAP, YENİ KEŞİFLER</Text>
+          <Text style={styles.heading} accessibilityRole="header">Senin müziğin.{"\n"}Senin insanların.</Text>
           <Text style={styles.subtitle}>
-            Kendi müzik zevkini keşfet ve topluluğa dahil ol.
+            Hesabını oluştur, müziğin etrafında buluşalım.
           </Text>
 
           <View style={styles.form}>
@@ -296,7 +298,7 @@ export default function RegisterScreen({
               disabled={isSubmitting}
             />
             <View style={styles.footerBadge}>
-              <Ionicons name="headset-outline" size={15} color="#FFC27A" />
+              <Ionicons name="headset-outline" size={15} color={palette.peach} />
               <Text style={styles.footerBadgeText}>
                 Müzik zevkini paylaşan insanlarla tanış
               </Text>
@@ -313,13 +315,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 20,
+    marginBottom: 30,
   },
   backButton: {
     width: 46,
     height: 46,
-    borderRadius: 23,
-    backgroundColor: "#22232D",
+    borderRadius: 14,
+    backgroundColor: palette.surface,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -329,11 +331,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
     borderRadius: 18,
-    backgroundColor: "#20212D",
+    backgroundColor: palette.surface,
     paddingHorizontal: 11,
     paddingVertical: 6,
     borderWidth: 1,
-    borderColor: "#333146",
+    borderColor: palette.surfaceAccent,
   },
   wordmarkIcon: {
     width: 25,
@@ -343,7 +345,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   wordmarkText: {
-    color: "#C8B6FF",
+    color: palette.accent,
     letterSpacing: 0.8,
     fontWeight: "800",
     fontSize: 11,
@@ -352,7 +354,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 8,
     alignItems: "center",
-    backgroundColor: "#241F21",
+    backgroundColor: palette.surface,
     borderRadius: 12,
     paddingHorizontal: 10,
     paddingVertical: 8,
@@ -360,14 +362,14 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   eyebrowText: {
-    color: authColors.gold,
+    color: palette.accent,
     letterSpacing: 0.7,
     fontSize: 11,
     fontWeight: "700",
   },
   heading: {
     color: authColors.text,
-    fontSize: 32,
+    fontSize: 34,
     letterSpacing: -0.7,
     fontWeight: "800",
     marginBottom: 8,
@@ -375,13 +377,13 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 15,
     lineHeight: 23,
-    color: "#B8B4C6",
+    color: palette.muted,
     marginBottom: 21,
   },
   infoCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#22232D",
+    backgroundColor: palette.surface,
     borderRadius: 16,
     padding: 13,
     gap: 11,
@@ -392,17 +394,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 12,
-    backgroundColor: "#33304A",
+    backgroundColor: palette.surfaceAccent,
   },
   infoBody: { flex: 1 },
-  infoTitle: { color: "#EEEAF7", fontSize: 13, fontWeight: "700" },
+  infoTitle: { color: palette.text, fontSize: 13, fontWeight: "700" },
   infoSubtitle: {
-    color: "#A9A5B7",
+    color: palette.muted,
     fontSize: 11,
     lineHeight: 16,
     marginTop: 3,
   },
-  optional: { color: "#BCA6FF", fontSize: 11, fontWeight: "600" },
+  optional: { color: palette.accent, fontSize: 11, fontWeight: "600" },
   form: { marginTop: 12 },
   passwordInfo: {
     flexDirection: "row",
@@ -411,11 +413,11 @@ const styles = StyleSheet.create({
     gap: 6,
     marginTop: 9,
   },
-  passwordHint: { color: "#8E8C9F", fontSize: 12 },
-  passwordStrength: { color: "#C3A9FF", fontSize: 12, fontWeight: "700" },
+  passwordHint: { color: palette.subtle, fontSize: 12 },
+  passwordStrength: { color: palette.accent, fontSize: 12, fontWeight: "700" },
   legal: {
     textAlign: "center",
-    color: "#A6A0B2",
+    color: palette.muted,
     fontSize: 12,
     lineHeight: 18,
     marginTop: 25,
@@ -426,34 +428,34 @@ const styles = StyleSheet.create({
     gap: 8,
     alignItems: "center",
     alignSelf: "center",
-    backgroundColor: "#1C1B25",
+    backgroundColor: palette.surface,
     borderRadius: 20,
     marginTop: 15,
     paddingVertical: 8,
     paddingHorizontal: 12,
   },
-  footerBadgeText: { color: "#A49EB3", fontSize: 11 },
+  footerBadgeText: { color: palette.muted, fontSize: 11 },
   successCard: {
     paddingHorizontal: 22, paddingVertical: 36, marginVertical: 24,
-    alignItems: "center", borderRadius: 28, borderWidth: 1, borderColor: "#3C3151",
+    alignItems: "center", borderRadius: 28, borderWidth: 1, borderColor: palette.surfaceAccent,
   },
   successIconRing: {
-    padding: 12, borderRadius: 60, borderWidth: 1, borderColor: "#504065",
-    backgroundColor: "#30253F", marginBottom: 28,
+    padding: 12, borderRadius: 60, borderWidth: 1, borderColor: palette.surfaceAccent,
+    backgroundColor: palette.surface, marginBottom: 28,
   },
   successIcon: { width: 80, height: 80, borderRadius: 40, alignItems: "center", justifyContent: "center" },
-  successEyebrow: { color: "#BCA4E5", fontSize: 10, fontWeight: "700", letterSpacing: 2, marginBottom: 12 },
+  successEyebrow: { color: palette.accent, fontSize: 10, fontWeight: "700", letterSpacing: 2, marginBottom: 12 },
   successTitle: { color: authColors.text, fontSize: 32, fontWeight: "800", textAlign: "center", letterSpacing: -0.7 },
-  successDescription: { color: "#B8B1C9", fontSize: 15, lineHeight: 23, textAlign: "center", marginTop: 12 },
+  successDescription: { color: palette.muted, fontSize: 15, lineHeight: 23, textAlign: "center", marginTop: 12 },
   successAccount: {
     width: "100%", flexDirection: "row", alignItems: "center", gap: 12,
-    padding: 14, borderRadius: 16, backgroundColor: "#242131", marginTop: 28,
-    borderWidth: 1, borderColor: "#363044",
+    padding: 14, borderRadius: 16, backgroundColor: palette.surface, marginTop: 28,
+    borderWidth: 1, borderColor: palette.surfaceAccent,
   },
-  successAvatar: { width: 42, height: 42, borderRadius: 13, backgroundColor: "#39304D", alignItems: "center", justifyContent: "center" },
+  successAvatar: { width: 42, height: 42, borderRadius: 13, backgroundColor: palette.surfaceAccent, alignItems: "center", justifyContent: "center" },
   successAccountText: { flex: 1, minWidth: 0 },
-  successUsername: { color: "#F2EBFF", fontSize: 14, fontWeight: "700" },
-  successEmail: { color: "#A7A0B7", fontSize: 12, marginTop: 4 },
+  successUsername: { color: palette.text, fontSize: 14, fontWeight: "700" },
+  successEmail: { color: palette.muted, fontSize: 12, marginTop: 4 },
   successAction: { width: "100%" },
-  successFootnote: { color: "#8E879F", fontSize: 11, lineHeight: 17, textAlign: "center", marginTop: 18 },
+  successFootnote: { color: palette.subtle, fontSize: 11, lineHeight: 17, textAlign: "center", marginTop: 18 },
 });

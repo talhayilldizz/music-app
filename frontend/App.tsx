@@ -1,3 +1,4 @@
+import { palette } from "./src/constants/palette";
 
 import { useEffect, useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
@@ -118,7 +119,7 @@ export default function App() {
       <SafeAreaView
         style={{
           flex: 1,
-          backgroundColor: "#101116",
+          backgroundColor: palette.charcoal,
         }}
       >
 
@@ -136,7 +137,7 @@ export default function App() {
               accessibilityRole="button"
               style={{ alignItems: "center", paddingVertical: 14 }}
             >
-              <Text style={{ color: "#A4A6B0" }}>{isLoggingOut ? "Çıkış yapılıyor…" : "Çıkış Yap"}</Text>
+              <Text style={{ color: palette.muted }}>{isLoggingOut ? "Çıkış yapılıyor…" : "Çıkış Yap"}</Text>
             </Pressable>
             )}
           </View>
@@ -153,7 +154,7 @@ export default function App() {
                 accessibilityRole="button"
                 style={{ alignItems: "center", paddingVertical: 14 }}
               >
-                <Text style={{ color: "#A4A6B0" }}>
+                <Text style={{ color: palette.muted }}>
                   Geliştirici: Profil önizlemesi
                 </Text>
               </Pressable>
@@ -187,7 +188,7 @@ export default function App() {
               accessibilityRole="button"
               style={{ alignItems: "center", paddingVertical: 14 }}
             >
-              <Text style={{ color: "#A4A6B0" }}>
+              <Text style={{ color: palette.muted }}>
                 Önizlemeden çık
               </Text>
             </Pressable>

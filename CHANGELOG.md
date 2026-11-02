@@ -3,6 +3,41 @@
 Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. Yeni kayıtlar en üste, bu açıklamanın altına yazılır. Aynı gün aynı geliştiricinin değişiklikleri tek tarih/isim başlığı altında biriktirilir; her iş için yeni başlık açılmaz. Bu günlük Git commit mesajının yerine geçmez.
 
 
+## 2026-11-02 — Codex
+
+### Yapılan değişiklikler
+
+- Profil ve profil düzenleme ekranlarının ortak renkleri giriş/kayıt paletine bağlandı: sıcak antrasit yüzeyler, krem metinler, turuncu vurgular ve adaçayı ikincil renkleri. Ekranların yerleşimi, ölçüleri ve bileşenleri korundu.
+- Login ve kayıt ekranları sıcak antrasit, krem, turuncu ve adaçayı renkleriyle yenilendi. Auth paleti ayrı dosyada tanımlandı.
+- Giriş ekranına plak simgesi ve yeni başlık düzeni eklendi; mor gradyan butonlar düz turuncu butonlarla değiştirildi. Form alanları, odak renkleri ve kayıt başarı görünümü aynı tasarıma uyarlandı.
+- Mevcut form doğrulamaları, oturum işlemleri ve şifre görünürlüğü korundu.
+
+### Yapılan kontroller
+
+- Frontend: npm run typecheck ve npm run lint başarılı.
+- node --test tests/auth.test.cjs: 8 test başarılı.
+- Emülatör veya tarayıcıda görsel kontrol yapılmadı.
+- Yeni bağımlılık, migration veya ortam değişkeni gerekmiyor.
+
+## 2026-11-01 — Codex
+
+### Yapılan değişiklikler
+
+- Kullanıcı isteğiyle palet denemeleri geri alındı; ilk koyu zeminli mor/lavanta tasarım ve giriş butonunun mor gradyanı geri yüklendi. Ekran ve auth işlevleri korundu.
+- Kullanıcının paylaştığı palete göre lila (#EEDFF5), mint (#CEE7E4), şeftali (#FFE2B5) ve antrasit (#303030) renkleri ortak constants/palette.ts dosyasına alındı. Giriş, kayıt/başarı, profil ve profil düzenleme ekranlarına uygulandı; pastel yüzeylerde koyu metin kullanıldı. TypeScript ve lint kontrolleri başarılı; cihazda görsel doğrulama yapılmadı.
+- Kayıt başarılı ekranı gradyan kart, başarı simgesi, kullanıcı özeti ve tam genişlikte giriş butonuyla yenilendi; başarı sonrası klavye kapatılıyor. Profildeki 18 günlük paylaşım serisi ve örnek uyum kaldırıldı; Spotify Bağla kartı (Yakında, devre dışı) eklendi. Spotify OAuth entegrasyonu bu değişiklikte yapılmadı.
+- Mobil auth entegrasyonu: kayıt, giriş, Bearer ile kullanıcı bilgisi, çıkış, oturum süresi ve gerçek profil güncelleme bağlandı. Token yalnız bellekte tutulur; yeniden açılışta giriş gerekir. API hataları ve 15 saniye zaman aşımı işlendi.
+- Frontend README kurulum ve EXPO_PUBLIC_API_URL bilgileriyle güncellendi. Yeni bağımlılık veya migration yok; mevcut backend erişilebilir olmalı. Yerel fotoğraf yükleme henüz desteklenmez.
+- Ortak AuthField bileşeninde kutunun tamamına dokunulduğunda TextInput odağı verilmesi sağlandı; dış input referansı korundu. Login ve kayıt ekranlarına uygulanır.
+- Login ekranındaki Apple ve Google giriş butonları, VEYA ayıracı ve sosyal giriş açıklaması kaldırıldı; kullanılmayan import ve stiller temizlendi.
+
+### Yapılan kontroller
+
+- API istemcisinin 8 otomatik testi başarılı: giriş/me, kayıt, API ve ağ hataları, doğrulama, çıkış, başarısız giriş temizliği ve profil güncelleme. Gerçek backend ile uçtan uca cihaz testi yapılmadı.
+- Frontend: npm run typecheck ve npm run lint başarılı.
+- Emülatörde görsel kontrol yapılmadı.
+- Yeni bağımlılık, ortam değişkeni veya migration gerekmiyor.
+
 ## 2026-11-01 — Emir Peker — Auth ekranlarının tasarlanması
 
 ### Yapılan değişiklikler

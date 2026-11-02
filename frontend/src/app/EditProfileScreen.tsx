@@ -1,3 +1,4 @@
+import { palette } from "../constants/palette";
 
 import { useState } from "react";
 import * as ImagePicker from "expo-image-picker";
@@ -162,7 +163,7 @@ export default function EditProfileScreen({
             style={styles.photoPressable}
           >
             {isPickingImage ? (
-              <ActivityIndicator color="#A38DFF" />
+              <ActivityIndicator color={palette.lilac} />
             ) : (
               <Text style={styles.photoButton}>
                 Profil Fotoğrafını Değiştir
@@ -182,7 +183,7 @@ export default function EditProfileScreen({
           maxLength={30}
           editable={!isSaving}
           placeholder="Kullanıcı adı"
-          placeholderTextColor="#858698"
+          placeholderTextColor={palette.subtle}
           accessibilityLabel="Kullanıcı adı"
         />
 
@@ -197,7 +198,7 @@ export default function EditProfileScreen({
           autoCorrect={false}
           editable={!isSaving}
           placeholder="E-posta"
-          placeholderTextColor="#858698"
+          placeholderTextColor={palette.subtle}
           accessibilityLabel="E-posta adresi"
         />
 
@@ -212,7 +213,7 @@ export default function EditProfileScreen({
           editable={!isSaving}
           textAlignVertical="top"
           placeholder="Kendinden bahset..."
-          placeholderTextColor="#858698"
+          placeholderTextColor={palette.subtle}
           accessibilityLabel="Biyografi"
         />
 
@@ -232,7 +233,7 @@ export default function EditProfileScreen({
           accessibilityLabel="Değişiklikleri kaydet"
         >
           {isSaving ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={palette.text} />
           ) : (
             <Text style={styles.buttonText}>
               Değişiklikleri Kaydet
@@ -258,7 +259,7 @@ export default function EditProfileScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#101116",
+    backgroundColor: palette.charcoal,
   },
   content: {
     padding: 20,
@@ -268,7 +269,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   heading: {
-    color: "#FFFFFF",
+    color: palette.text,
     fontSize: 28,
     fontWeight: "700",
     marginBottom: 25,
@@ -286,12 +287,12 @@ const styles = StyleSheet.create({
     width: 100,
     height: 100,
     borderRadius: 50,
-    backgroundColor: "#7656E8",
+    backgroundColor: palette.lilac,
     justifyContent: "center",
     alignItems: "center",
   },
   avatarLetter: {
-    color: "#FFFFFF",
+    color: palette.charcoal,
     fontSize: 40,
     fontWeight: "700",
   },
@@ -302,39 +303,39 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   photoButton: {
-    color: "#A38DFF",
+    color: palette.lilac,
     fontWeight: "600",
     fontSize: 14,
   },
   label: {
-    color: "#D8D8E2",
+    color: palette.muted,
     fontSize: 14,
     fontWeight: "600",
     marginBottom: 8,
   },
   input: {
-    backgroundColor: "#1D1F29",
+    backgroundColor: palette.surface,
     borderRadius: 12,
     paddingHorizontal: 15,
     paddingVertical: 14,
-    color: "#FFFFFF",
+    color: palette.text,
     fontSize: 15,
     marginBottom: 22,
     borderWidth: 1,
-    borderColor: "#343542",
+    borderColor: palette.border,
   },
   bioInput: {
     minHeight: 110,
   },
   counter: {
-    color: "#9495A5",
+    color: palette.subtle,
     fontSize: 12,
     textAlign: "right",
     marginTop: -14,
     marginBottom: 28,
   },
   saveButton: {
-    backgroundColor: "#7656E8",
+    backgroundColor: palette.lilac,
     borderRadius: 12,
     paddingVertical: 16,
     alignItems: "center",
@@ -343,7 +344,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   buttonText: {
-    color: "#FFFFFF",
+    color: palette.charcoal,
     fontWeight: "700",
     fontSize: 15,
   },
@@ -352,7 +353,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   cancelText: {
-    color: "#B5B6C3",
+    color: palette.muted,
     fontSize: 15,
   },
 });

@@ -1,6 +1,6 @@
+import { authPalette as palette } from "../constants/authPalette";
 import { useRef, useState, type ComponentRef } from "react";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
-import { LinearGradient } from "expo-linear-gradient";
 import {
     StyleSheet,
     Text,
@@ -81,36 +81,28 @@ export default function LoginScreen({
     return (
         <AuthShell>
             <View style={styles.hero}>
-                <View style={styles.logoShadow}>
-                    <LinearGradient
-                        colors={["#372150", "#171D37", "#131322"]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                        style={styles.logoOuter}
-                    >
-                        <LinearGradient
-                            colors={["#633D90", "#1A2960", "#211A44"]}
-                            style={styles.logoInner}
-                        >
-                            <Ionicons name="pulse" size={55} color="#BA9BFF" />
-                        </LinearGradient>
-                    </LinearGradient>
+                <View style={styles.logoShadow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                    <View style={styles.recordGroove}>
+                        <View style={styles.recordLabel}>
+                            <Ionicons name="musical-note" size={30} color={palette.charcoal} />
+                        </View>
+                    </View>
                 </View>
 
                 <Text style={styles.eyebrowText}>
-                    Müzik ortak noktamız.
+                    MUSIC APP / BİRLİKTE DİNLE
                 </Text>
 
-                <Text style={styles.title}>Music App</Text>
+                <Text style={styles.title} accessibilityRole="header">Kaldığın yerden,{"\n"}aynı ritimden.</Text>
                 <Text style={styles.subtitle}>
-                    Müziğin ritmini arkadaşlarınla paylaş, ortak dinleme odalarında buluş.
+                    Giriş yap, sevdiğin şarkıları paylaş.
+                    Arkadaşlarınla aynı ritimde buluş.
                 </Text>
             </View>
 
             <View style={styles.form}>
                 <View style={styles.rowLabel}>
                     <Text style={styles.label}>E-posta Adresi</Text>
-                    <Text style={styles.required}>Gerekli</Text>
                 </View>
                 <AuthField
                     label=""
@@ -134,7 +126,6 @@ export default function LoginScreen({
 
                 <View style={styles.rowLabelPassword}>
                     <Text style={styles.label}>Şifre</Text>
-                    <Text style={styles.unavailable}>Şifremi unuttum? · Yakında</Text>
                 </View>
                 <AuthField
                     label=""
@@ -178,7 +169,7 @@ export default function LoginScreen({
                     disabled={isSubmitting}
                 />
                 <View style={styles.privacyRow}>
-                    <Ionicons name="lock-closed-outline" size={13} color="#88869A" />
+                    <Ionicons name="lock-closed-outline" size={13} color={palette.subtle} />
                     <Text style={styles.privacyText}>
                         Spotify bağlantısı olmadan bağımsız oturum
                     </Text>
@@ -189,55 +180,31 @@ export default function LoginScreen({
 }
 
 const styles = StyleSheet.create({
-    hero: { alignItems: "center", paddingTop: 10 },
+    hero: { alignItems: "flex-start", paddingTop: 8 },
     logoShadow: {
-        width: 110,
-        height: 110,
-        borderRadius: 24,
-        overflow: "hidden",
-        marginBottom: 22,
+        width: 96, height: 96, borderRadius: 48, backgroundColor: "#10120F",
+        borderWidth: 1, borderColor: palette.border, alignItems: "center",
+        justifyContent: "center", marginBottom: 28,
     },
-    logoOuter: {
-        width: 110,
-        height: 110,
-        borderWidth: 1,
-        borderColor: "#504068",
-        borderRadius: 24,
-        alignItems: "center",
-        justifyContent: "center",
-        overflow: "hidden",
+    recordGroove: {
+        width: 78, height: 78, borderRadius: 39, borderWidth: 1,
+        borderColor: palette.border, alignItems: "center", justifyContent: "center",
     },
-    logoInner: {
-        height: 87,
-        width: 87,
-        borderRadius: 19,
-        borderWidth: 1,
-        borderColor: "#6D518F",
-        justifyContent: "center",
-        alignItems: "center",
-    },
-    logoDot: {
-        position: "absolute",
-        right: -6,
-        bottom: 4,
-        height: 13,
-        width: 13,
-        borderRadius: 7,
-        backgroundColor: "#FFC879",
-        borderWidth: 2,
-        borderColor: "#33233C",
+    recordLabel: {
+        width: 48, height: 48, borderRadius: 24, backgroundColor: palette.accent,
+        alignItems: "center", justifyContent: "center",
     },
     eyebrowText: {
-        fontSize: 13,
-        fontWeight: "500",
-        letterSpacing: 0,
-        color: "#A9A2BC",
-        textAlign: "center",
+        fontSize: 10,
+        fontWeight: "700",
+        letterSpacing: 2,
+        color: palette.muted,
+        textAlign: "left",
         marginBottom: 16,
 
     },
     title: {
-        fontSize: 36,
+        fontSize: 38,
         fontWeight: "800",
         letterSpacing: -0.8,
         color: authColors.text,
@@ -246,20 +213,20 @@ const styles = StyleSheet.create({
     subtitle: {
         fontSize: 15,
         lineHeight: 23,
-        color: "#BBB6C9",
-        textAlign: "center",
+        color: palette.muted,
+        textAlign: "left",
         maxWidth: 350,
     },
-    form: { marginTop: 28 },
+    form: { marginTop: 32 },
     rowLabel: { flexDirection: "row", justifyContent: "space-between" },
     rowLabelPassword: {
         marginTop: 17,
         flexDirection: "row",
         justifyContent: "space-between",
     },
-    label: { color: "#F2F0F9", fontSize: 14, fontWeight: "700" },
-    required: { color: "#89869B", fontSize: 12 },
-    unavailable: { color: "#8F82AB", fontSize: 12 },
+    label: { color: palette.text, fontSize: 14, fontWeight: "700" },
+    required: { color: palette.subtle, fontSize: 12 },
+    unavailable: { color: palette.muted, fontSize: 12 },
     privacyRow: {
         marginTop: 20,
         alignSelf: "center",
@@ -269,7 +236,7 @@ const styles = StyleSheet.create({
         paddingVertical: 8,
         gap: 7,
         borderRadius: 18,
-        backgroundColor: "#1B1B24",
+        backgroundColor: palette.surface,
     },
-    privacyText: { fontSize: 11, color: "#89879A" },
+    privacyText: { fontSize: 11, color: palette.subtle },
 });
