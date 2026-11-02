@@ -1,34 +1,18 @@
 # Frontend klasör yapısı
 
-Bu hazırlık yalnız klasörleri oluşturur; yeni ekran veya navigasyon eklemez. Mevcut başlangıç ekranı `App.tsx` içinde, uygulama girişi `index.ts` dosyasındadır.
+Uygulama girişi `index.ts`, oturum durumu ve ekran geçişleri `App.tsx` içindedir.
 
 ```text
 src/
-  app/             # İleride yazılacak sayfalar ve navigasyon layout dosyaları
   components/
-    ui/            # Ortak buton, input, kart gibi arayüz bileşenleri
-  hooks/           # Tekrar kullanılabilir React hook'ları
-  services/        # Backend API ve dış servis istekleri
-  constants/       # Renkler, tema ve sabit değerler
-  types/           # Ortak TypeScript tipleri
-  utils/           # Tarih, biçimlendirme ve yardımcı fonksiyonlar
+    ui/            # Ortak butonlar, form alanları ve auth yerleşimi
+  lib/             # Renk paletleri, ortak oturum tipleri ve hata sınıfı
+  screens/         # Login, Register, Profile ve EditProfile ekranları
 ```
 
-Boş klasörlerdeki `.gitkeep` dosyaları klasörlerin Git'te paylaşılması içindir. İlk gerçek dosyayı eklediğinizde kaldırabilirsiniz.
+API istekleri doğrudan ilgili ekran dosyasının içinde yönetilir. Giriş ve kullanıcı bilgisi `LoginScreen`, kayıt `RegisterScreen`, çıkış `ProfileScreen`, profil güncelleme `EditProfileScreen` içindedir. Her ekran kendi istek, hata ve yükleme durumunu yönetir; JSON isteklerinde 15, fotoğraf yüklemede 45 saniye zaman aşımı uygulanır. `App.tsx` sonuçları alıp ortak oturum durumunu günceller.
 
-## Sayfaları yazarken
-
-Projenin geliştirme kuralına göre navigasyonda Expo Router kullanılacak. Henüz kurulup etkinleştirilmedi. Ekran geliştirmesine başlarken Expo sürümüne uyumlu Router kurulumu yapılmalı, giriş `expo-router/entry` olarak ayarlanmalı ve `src/app/_layout.tsx` oluşturulmalıdır. O zamana kadar mevcut `App.tsx` çalışır.
-
-- `src/app/index.tsx`: ileride açılış sayfası.
-- `src/app/_layout.tsx`: ortak navigasyon ve provider'lar.
-- `(auth)` route grubu: giriş ve kayıt sayfaları için önerilir.
-- `(main)` route grubu: akış, keşfet, mesajlar, profil, streak, rozetler ve Spotify bağlantısı sayfaları için önerilir.
-- `[id].tsx`: profil veya mesaj gibi kimliğe göre açılan detay sayfaları için kullanılabilir.
-
-Bunlar dosya ve klasör önerileridir; şimdilik oluşturulmadı. Parantezli gruplar URL'ye eklenmez ve kendi başına yetkilendirme sağlamaz. Her sayfa default export edilen bir React bileşeni olmalıdır. Ortak bileşenleri ve yardımcı kodları `app` içine koymayın; Router onları sayfa olarak yorumlar. Navigasyon için `expo-router` paketindeki `Link`, `router` ve parametreler için `useLocalSearchParams` kullanılır.
-
-API istekleri `services`, ortak API tipleri `types`, ekranlardan bağımsız hook'lar `hooks` altında tutulur. Ekranlara iş mantığı ve sabit API adresleri yaymak yerine bu ortak dosyalar kullanılır. API adresi `.env` içindeki `EXPO_PUBLIC_API_URL` üzerinden okunur; bu değişkene gizli bilgi yazılmaz.
+API adresi `.env` içindeki `EXPO_PUBLIC_API_URL` üzerinden okunur; bu değişkene gizli bilgi yazılmaz. Proje React Native kullandığı için stiller ekranlardaki ve ortak bileşenlerdeki `StyleSheet` tanımlarıyla yönetilir. Global CSS dosyası kullanılmaz. Frontend test dosyaları bulunmaz; statik kontroller aşağıdaki komutlarla çalıştırılır.
 
 ## Çalıştırma ve kontrol
 
@@ -45,14 +29,15 @@ Standart Android emülatör adresi `http://10.0.2.2:8000` değeridir. Yerel `.en
 
 Eski frontend Dockerfile kaldırıldı; frontend bilgisayarda çalışır. `assets` içindeki kullanılan ikonlar, lisans, geliştirme kuralları, `.env` ve bağımlılık dosyaları korunur. `node_modules`, `.expo` ve `.env` Git'e eklenmez.
 
-Router kurulumu için resmi rehber: https://docs.expo.dev/router/installation/
-
 ## Auth entegrasyonu
 
 - Kayıt `POST /auth/register`, giriş `POST /auth/login` ve kullanıcı bilgisi `GET /auth/me` uçlarına bağlıdır. Başarılı kayıt sonrası giriş yapılır; başarılı giriş gerçek kullanıcı profilini açar.
 - Çıkış `POST /auth/logout` ile sunucu oturumunu iptal eder. Bağlantı hatasında tekrar denemek için oturum korunur. Token süresi bitince giriş ekranı açılır.
 - Token yalnız uygulama belleğindedir; uygulama yeniden başlatılınca tekrar giriş gerekir. Kalıcı oturum saklama henüz eklenmedi.
-- Profil düzenleme `PATCH /users/me` kullanır. Fotoğraf yükleme backend'de yoktur; cihazın yerel fotoğraf URI'si gönderilmez.
+- Profil bilgileri `PATCH /users/me`, seçilen profil fotoğrafı `POST /users/me/avatar` üzerinden kaydedilir. Fotoğraf `file` alanıyla multipart olarak gönderilir; 5 MB sınırı ve yükleme göstergesi vardır. Yükleme sonrası dönen kullanıcı bilgileri oturuma aktarılır. Fotoğraf kaydedilip diğer bilgiler güncellenemezse durum açıklanır; tekrar kaydederken aynı fotoğraf yeniden yüklenmez. Supabase gizli anahtarı yalnız backend içinde kalır.
 - `frontend/.env.example` dosyasını `frontend/.env` olarak kopyalayın. `EXPO_PUBLIC_API_URL` Android emülatörü için `http://10.0.2.2:8000`, fiziksel cihaz için bilgisayarın yerel ağ IP adresi olmalıdır. Backend'in cihazdan erişilebilir olması gerekir. Ortam değişkeni değişince Expo'yu yeniden başlatın.
 - Bu entegrasyon mobil içindir; tarayıcıdan farklı origin ile API erişimi için backend CORS yapılandırması ayrıca gerekir.
-- API istemcisi testleri: proje kökünde `node --test frontend/tests/auth.test.cjs`.
+
+## Mobil fotoğraf yükleme
+
+Expo 58 fotoğraf yüklemesinde `expo-file-system` paketinin `File` nesnesi ve `expo/fetch` kullanılır. Bağımlılıkları güncellemek için `npm ci` çalıştırın, ardından Expo geliştirme sunucusunu yeniden başlatın. Expo Go dışında özel geliştirme derlemesi kullanıyorsanız native bağımlılık değişiminden sonra uygulamayı yeniden derleyin.

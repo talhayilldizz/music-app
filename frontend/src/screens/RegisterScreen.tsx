@@ -1,4 +1,6 @@
-import { authPalette as palette } from "../constants/authPalette";
+import BrandLogo from "../components/BrandLogo";
+import { ApiError } from "../lib/auth";
+import { authPalette as palette } from "../lib/authPalette";
 import { useRef, useState, type ComponentRef } from "react";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -27,12 +29,10 @@ export interface RegisterCredentials {
 }
 
 interface RegisterScreenProps {
-  onSubmit: (credentials: RegisterCredentials) => Promise<void>;
   onGoToLogin: () => void;
 }
 
 export default function RegisterScreen({
-  onSubmit,
   onGoToLogin,
 }: RegisterScreenProps) {
   const [username, setUsername] = useState("");
@@ -84,7 +84,7 @@ export default function RegisterScreen({
     submittingRef.current = true;
     setIsSubmitting(true);
     try {
-      await onSubmit({
+      await request("/auth/register", "POST", {
         username: normalizedUsername,
         email: normalizedEmail,
         password,
@@ -127,13 +127,7 @@ export default function RegisterScreen({
           <Ionicons name="chevron-back" size={24} color={palette.text} />
         </Pressable>
         <View style={styles.wordmark}>
-          <LinearGradient
-            colors={[palette.accent, palette.accent]}
-            style={styles.wordmarkIcon}
-          >
-            <Ionicons name="pulse" size={17} color={palette.charcoal} />
-          </LinearGradient>
-          <Text style={styles.wordmarkText}>MUSIC APP</Text>
+          <BrandLogo compact />
         </View>
         <View style={styles.barSpacer} />
       </View>
@@ -326,30 +320,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   barSpacer: { width: 46 },
-  wordmark: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    borderRadius: 18,
-    backgroundColor: palette.surface,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderWidth: 1,
-    borderColor: palette.surfaceAccent,
-  },
-  wordmarkIcon: {
-    width: 25,
-    height: 25,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 8,
-  },
-  wordmarkText: {
-    color: palette.accent,
-    letterSpacing: 0.8,
-    fontWeight: "800",
-    fontSize: 11,
-  },
+  wordmark: { flex: 1, maxWidth: 210, marginHorizontal: 10 },
   eyebrow: {
     flexDirection: "row",
     gap: 8,
@@ -459,3 +430,41 @@ const styles = StyleSheet.create({
   successAction: { width: "100%" },
   successFootnote: { color: palette.subtle, fontSize: 11, lineHeight: 17, textAlign: "center", marginTop: 18 },
 });
+
+async function request<T>(path: string, method: string, body?: unknown, token?: string): Promise<T> {
+  const baseUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
+  if (!baseUrl) throw new Error("API adresi tanımlı değil. EXPO_PUBLIC_API_URL ayarını kontrol et.");
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers: {
+        Accept: "application/json",
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (response.status === 204) return undefined as T;
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      const detail = data?.detail;
+      const message = typeof detail === "string" ? detail
+        : response.status === 422 ? "Bilgilerin biçimini ve uzunluğunu kontrol et."
+        : response.status === 429 ? "Çok fazla deneme yaptın. Bir süre sonra tekrar dene."
+        : response.status === 401 ? "Oturumun sona erdi. Tekrar giriş yap."
+        : "İşlem tamamlanamadı. Tekrar dene.";
+      throw new ApiError(message, response.status);
+    }
+    if (data === null) throw new Error("Sunucudan geçersiz yanıt alındı.");
+    return data as T;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    if (controller.signal.aborted) throw new Error("Sunucu yanıt vermedi. Tekrar dene.");
+    throw new Error("Sunucuya bağlanılamadı. API adresini ve bağlantını kontrol et.");
+  } finally {
+    clearTimeout(timeout);
+  }
+}

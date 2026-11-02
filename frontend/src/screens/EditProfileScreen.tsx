@@ -1,6 +1,9 @@
-import { palette } from "../constants/palette";
+import { File } from "expo-file-system";
+import { fetch as expoFetch } from "expo/fetch";
+import { ApiError, type AuthUser } from "../lib/auth";
+import { palette } from "../lib/palette";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import * as ImagePicker from "expo-image-picker";
 import {
   ActivityIndicator,
@@ -25,12 +28,20 @@ export interface EditProfileValues {
 
 interface EditProfileScreenProps {
   initialValues: EditProfileValues;
+  token?: string;
+  onUpdated?: (user: AuthUser) => void;
+  onAvatarUpdated?: (user: AuthUser) => void;
+  onSessionExpired?: () => void;
   onCancel: () => void;
   onSave: (values: EditProfileValues) => Promise<void>;
 }
 
 export default function EditProfileScreen({
   initialValues,
+  token,
+  onUpdated,
+  onAvatarUpdated,
+  onSessionExpired,
   onCancel,
   onSave,
 }: EditProfileScreenProps) {
@@ -40,6 +51,10 @@ export default function EditProfileScreen({
   const [avatarUrl, setAvatarUrl] = useState<string | null>(
     initialValues.avatarUrl
   );
+
+  const [selectedPhoto, setSelectedPhoto] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const savingRef = useRef(false);
 
   const [isSaving, setIsSaving] = useState(false);
   const [isPickingImage, setIsPickingImage] = useState(false);
@@ -59,7 +74,13 @@ export default function EditProfileScreen({
       });
 
       if (!result.canceled && result.assets.length > 0) {
-        setAvatarUrl(result.assets[0].uri);
+        const photo = result.assets[0];
+        if ((photo.fileSize ?? photo.file?.size ?? 0) > 5 * 1024 * 1024) {
+          Alert.alert("Fotoğraf çok büyük", "En fazla 5 MB boyutunda bir fotoğraf seç.");
+          return;
+        }
+        setSelectedPhoto(photo);
+        setAvatarUrl(photo.uri);
       }
     } catch {
       Alert.alert(
@@ -73,7 +94,7 @@ export default function EditProfileScreen({
 
   // Kullanıcı bilgilerini doğrular ve kaydeder.
   const handleSave = async () => {
-    if (isSaving || isPickingImage) return;
+    if (savingRef.current || isSaving || isPickingImage) return;
 
     const normalizedUsername = username.trim();
     const normalizedEmail = email.trim().toLowerCase();
@@ -106,21 +127,58 @@ export default function EditProfileScreen({
       return;
     }
 
+    savingRef.current = true;
     setIsSaving(true);
+    let photoSaved = false;
 
     try {
-      await onSave({
+      const values = {
         username: normalizedUsername,
         email: normalizedEmail,
         bio: normalizedBio,
         avatarUrl,
-      });
+      };
+      if (token) {
+        if (selectedPhoto) {
+          setIsUploading(true);
+          const body = new FormData();
+          if (Platform.OS === "web") {
+            if (!selectedPhoto.file) throw new Error("Fotoğrafı tekrar seçip yeniden dene.");
+            body.append("file", selectedPhoto.file);
+          } else {
+            const file = new File(selectedPhoto.uri);
+            if (!file.exists) throw new Error("Seçilen fotoğraf bulunamadı. Fotoğrafı tekrar seç.");
+            if (file.size > 5 * 1024 * 1024) {
+              throw new Error("Fotoğraf en fazla 5 MB olabilir.");
+            }
+            // Expo 58 fetch URI nesnesi yerine File/Blob içeriği bekler.
+            body.append("file", file);
+          }
+          const uploadedUser = await request<AuthUser>("/users/me/avatar", "POST", body, token);
+          setAvatarUrl(uploadedUser.profile_image_url);
+          setSelectedPhoto(null);
+          photoSaved = true;
+          onAvatarUpdated?.(uploadedUser);
+          setIsUploading(false);
+        }
+        const user = await request<AuthUser>("/users/me", "PATCH", {
+          username: values.username,
+          email: values.email,
+          bio: values.bio,
+        }, token);
+        onUpdated?.(user);
+      } else {
+        await onSave(values);
+      }
     } catch (error) {
+      if (error instanceof ApiError && error.status === 401) onSessionExpired?.();
       Alert.alert(
         "Güncelleme başarısız",
-        error instanceof Error ? error.message : "Bilgilerin kaydedilemedi. Tekrar deneyebilirsin."
+        `${photoSaved ? "Fotoğrafın kaydedildi; diğer bilgiler kaydedilemedi. " : ""}${error instanceof Error ? error.message : "Bilgilerin kaydedilemedi. Tekrar deneyebilirsin."}`
       );
     } finally {
+      savingRef.current = false;
+      setIsUploading(false);
       setIsSaving(false);
     }
   };
@@ -170,6 +228,9 @@ export default function EditProfileScreen({
               </Text>
             )}
           </Pressable>
+          <Text style={styles.photoHint}>
+            {selectedPhoto ? "Yeni fotoğrafı yüklemek için değişiklikleri kaydet." : "JPEG, PNG veya WebP · En fazla 5 MB"}
+          </Text>
         </View>
 
         {/* Kullanıcı adı */}
@@ -230,10 +291,14 @@ export default function EditProfileScreen({
           disabled={isSaving || isPickingImage}
           onPress={handleSave}
           accessibilityRole="button"
-          accessibilityLabel="Değişiklikleri kaydet"
+          accessibilityLabel={isUploading ? "Fotoğraf yükleniyor" : "Değişiklikleri kaydet"}
+          accessibilityState={{ disabled: isSaving || isPickingImage, busy: isSaving }}
         >
           {isSaving ? (
-            <ActivityIndicator color={palette.text} />
+            <View style={styles.savingContent}>
+              <ActivityIndicator color={palette.charcoal} />
+              <Text style={styles.buttonText}>{isUploading ? "Fotoğraf yükleniyor…" : "Kaydediliyor…"}</Text>
+            </View>
           ) : (
             <Text style={styles.buttonText}>
               Değişiklikleri Kaydet
@@ -257,6 +322,8 @@ export default function EditProfileScreen({
 }
 
 const styles = StyleSheet.create({
+  photoHint: { color: palette.subtle, fontSize: 12, textAlign: "center", marginTop: 8, lineHeight: 18 },
+  savingContent: { flexDirection: "row", alignItems: "center", gap: 10 },
   container: {
     flex: 1,
     backgroundColor: palette.charcoal,
@@ -357,3 +424,42 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
 });
+
+async function request<T>(path: string, method: string, body?: unknown, token?: string): Promise<T> {
+  const baseUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
+  if (!baseUrl) throw new Error("API adresi tanımlı değil. EXPO_PUBLIC_API_URL ayarını kontrol et.");
+  const controller = new AbortController();
+  const isUpload = body instanceof FormData;
+  const timeout = setTimeout(() => controller.abort(), isUpload ? 45000 : 15000);
+  try {
+    const response = await expoFetch(`${baseUrl}${path}`, {
+      method,
+      headers: {
+        Accept: "application/json",
+        ...(body !== undefined && !isUpload ? { "Content-Type": "application/json" } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: isUpload ? body : body === undefined ? undefined : JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (response.status === 204) return undefined as T;
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      const detail = data?.detail;
+      const message = typeof detail === "string" ? detail
+        : response.status === 422 ? "Bilgilerin biçimini ve uzunluğunu kontrol et."
+        : response.status === 429 ? "Çok fazla deneme yaptın. Bir süre sonra tekrar dene."
+        : response.status === 401 ? "Oturumun sona erdi. Tekrar giriş yap."
+        : "İşlem tamamlanamadı. Tekrar dene.";
+      throw new ApiError(message, response.status);
+    }
+    if (data === null) throw new Error("Sunucudan geçersiz yanıt alındı.");
+    return data as T;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    if (controller.signal.aborted) throw new Error("Sunucu yanıt vermedi. Tekrar dene.");
+    throw new Error("Sunucuya bağlanılamadı. API adresini ve bağlantını kontrol et.");
+  } finally {
+    clearTimeout(timeout);
+  }
+}

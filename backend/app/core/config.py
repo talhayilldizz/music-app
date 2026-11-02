@@ -6,6 +6,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     DATABASE_URL: str
+    SUPABASE_URL: str
+    SUPABASE_SECRET_KEY: SecretStr
+    SUPABASE_STORAGE_BUCKET: str = "avatars"
     SECRET_KEY: SecretStr = Field(min_length=32)
 
     ALGORITHM: Literal["HS256"] = "HS256"

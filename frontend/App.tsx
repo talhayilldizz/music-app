@@ -1,8 +1,11 @@
-import { palette } from "./src/constants/palette";
+import BottomNav, { type MainTab } from "./src/components/BottomNav";
+import HomeScreen from "./src/screens/HomeScreen";
+import ComingSoonScreen from "./src/screens/ComingSoonScreen";
+import { palette } from "./src/lib/palette";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
-import { ApiError, login, logout, register, updateProfile, type AuthSession } from "./src/services/auth";
+import { type AuthSession, type AuthUser } from "./src/lib/auth";
 import {
   SafeAreaProvider,
   SafeAreaView,
@@ -10,14 +13,14 @@ import {
 
 import ProfileScreen, {
   type ProfileData,
-} from "./src/app/ProfileScreen";
+} from "./src/screens/ProfileScreen";
 
 import EditProfileScreen, {
   type EditProfileValues,
-} from "./src/app/EditProfileScreen";
+} from "./src/screens/EditProfileScreen";
 
-import LoginScreen, { type LoginCredentials } from "./src/app/LoginScreen";
-import RegisterScreen from "./src/app/RegisterScreen";
+import LoginScreen from "./src/screens/LoginScreen";
+import RegisterScreen from "./src/screens/RegisterScreen";
 
 type AppScreen = "login" | "register" | "profile-preview";
 
@@ -33,9 +36,9 @@ export default function App() {
   const [profile, setProfile] =
     useState<EditProfileValues>(initialProfile);
 
+  const [activeTab, setActiveTab] = useState<MainTab>("home");
   const [isEditing, setIsEditing] = useState(false);
   const [session, setSession] = useState<AuthSession | null>(null);
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   useEffect(() => {
     if (!session) return;
@@ -64,53 +67,27 @@ export default function App() {
     posts: [],
   };
 
+  const sessionToken = session?.token;
+  const handleProfileLoaded = useCallback((user: AuthUser) => {
+    setSession((current) => current && current.token === sessionToken ? { ...current, user } : current);
+  }, [sessionToken]);
+
   const handleSave = async (
     updatedProfile: EditProfileValues
   ): Promise<void> => {
-    if (session) {
-      try {
-        const user = await updateProfile(session.token, {
-          username: updatedProfile.username,
-          email: updatedProfile.email,
-          bio: updatedProfile.bio,
-          profile_image_url: updatedProfile.avatarUrl,
-        });
-        setSession((current) => current?.token === session.token ? { ...current, user } : current);
-        setIsEditing(false);
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 401) {
-          setSession(null);
-          setScreen("login");
-          setIsEditing(false);
-        }
-        throw error;
-      }
-      return;
-    }
     setProfile(updatedProfile);
     setIsEditing(false);
   };
 
-  const handleLogin = async (credentials: LoginCredentials): Promise<void> => {
-    const authenticated = await login(credentials);
+  const handleLogin = (authenticated: AuthSession): void => {
     setSession(authenticated);
+    setActiveTab("home");
     setIsEditing(false);
   };
 
-  const handleLogout = async (): Promise<void> => {
-    if (!session || isLoggingOut) return;
-    setIsLoggingOut(true);
-    try {
-      await logout(session.token);
-    } catch (error) {
-      if (!(error instanceof ApiError && error.status === 401)) {
-        Alert.alert("Çıkış yapılamadı", error instanceof Error ? error.message : "Tekrar dene.");
-        return;
-      }
-    } finally {
-      setIsLoggingOut(false);
-    }
+  const handleLogout = () => {
     setSession(null);
+    setIsEditing(false);
     setScreen("login");
   };
 
@@ -123,76 +100,68 @@ export default function App() {
         }}
       >
 
-        {session ? (
+        {session || (screen === "profile-preview" && __DEV__) ? (
           <View style={{ flex: 1 }}>
             {isEditing ? (
-              <EditProfileScreen initialValues={displayedProfile} onSave={handleSave} onCancel={() => setIsEditing(false)} />
+              <EditProfileScreen
+                initialValues={displayedProfile}
+                token={session?.token}
+                onSave={handleSave}
+                onAvatarUpdated={(user) => {
+                  setSession((current) => current && current.token === session?.token ? { ...current, user } : current);
+                }}
+                onUpdated={(user) => {
+                  setSession((current) => current && current.token === session?.token ? { ...current, user } : current);
+                  setIsEditing(false);
+                }}
+                onSessionExpired={handleLogout}
+                onCancel={() => setIsEditing(false)}
+              />
+            ) : activeTab === "home" ? (
+              <HomeScreen />
+            ) : activeTab === "profile" ? (
+              <ProfileScreen
+                profile={profileData}
+                onEdit={() => setIsEditing(true)}
+                onLogout={handleLogout}
+                onProfileLoaded={handleProfileLoaded}
+                token={session?.token}
+              />
             ) : (
-              <ProfileScreen profile={profileData} onEdit={() => setIsEditing(true)} />
+              <ComingSoonScreen title={activeTab === "discover" ? "Keşfet" : activeTab === "share" ? "Şarkı paylaş" : "Bildirimler"} />
             )}
             {!isEditing && (
-            <Pressable
-              onPress={() => void handleLogout()}
-              disabled={isLoggingOut}
-              accessibilityRole="button"
-              style={{ alignItems: "center", paddingVertical: 14 }}
-            >
-              <Text style={{ color: palette.muted }}>{isLoggingOut ? "Çıkış yapılıyor…" : "Çıkış Yap"}</Text>
-            </Pressable>
+              <BottomNav activeTab={activeTab} onSelect={setActiveTab} />
+            )}
+            {!session && !isEditing && (
+              <Pressable onPress={handleLogout} accessibilityRole="button" style={{ alignItems: "center", padding: 8 }}>
+                <Text style={{ color: palette.muted, fontSize: 11 }}>Önizlemeden çık</Text>
+              </Pressable>
             )}
           </View>
         ) : screen === "login" ? (
           <View style={{ flex: 1 }}>
             <LoginScreen
-              onSubmit={handleLogin}
+              onSuccess={handleLogin}
               onGoToRegister={() => setScreen("register")}
             />
 
             {__DEV__ && (
               <Pressable
-                onPress={() => setScreen("profile-preview")}
+                onPress={() => { setActiveTab("home"); setScreen("profile-preview"); }}
                 accessibilityRole="button"
                 style={{ alignItems: "center", paddingVertical: 14 }}
               >
                 <Text style={{ color: palette.muted }}>
-                  Geliştirici: Profil önizlemesi
+                  Geliştirici: Uygulama önizlemesi
                 </Text>
               </Pressable>
             )}
           </View>
         ) : screen === "register" ? (
           <RegisterScreen
-            onSubmit={register}
             onGoToLogin={() => setScreen("login")}
           />
-        ) : screen === "profile-preview" && __DEV__ ? (
-          <View style={{ flex: 1 }}>
-            {isEditing ? (
-              <EditProfileScreen
-                initialValues={profile}
-                onSave={handleSave}
-                onCancel={() => setIsEditing(false)}
-              />
-            ) : (
-              <ProfileScreen
-                profile={profileData}
-                onEdit={() => setIsEditing(true)}
-              />
-            )}
-
-            <Pressable
-              onPress={() => {
-                setIsEditing(false);
-                setScreen("login");
-              }}
-              accessibilityRole="button"
-              style={{ alignItems: "center", paddingVertical: 14 }}
-            >
-              <Text style={{ color: palette.muted }}>
-                Önizlemeden çık
-              </Text>
-            </Pressable>
-          </View>
         ) : null}
 
       </SafeAreaView>

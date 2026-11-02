@@ -1,4 +1,4 @@
-import { authPalette as palette } from "../../constants/authPalette";
+import { authPalette as palette } from "../../lib/authPalette";
 import { useImperativeHandle, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type Ref } from "react";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import {

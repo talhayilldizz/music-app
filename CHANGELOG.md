@@ -7,6 +7,25 @@ Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. 
 
 ### Yapılan değişiklikler
 
+- Mobil avatar yüklemesindeki Expo 58 uyumsuzluğu düzeltildi: expo/fetch tarafından desteklenmeyen URI nesnesi yerine expo-file-system File nesnesi gönderilir. Dosyanın varlığı ve boyutu yüklemeden önce kontrol edilir. expo-file-system doğrudan bağımlılık olarak eklendi; ekip npm ci sonrası Expo’yu yeniden başlatmalı, özel native geliştirme derlemesi kullanılıyorsa yeniden derlemeli. README güncellendi.
+- Profil açıldığında GET /auth/me ile oturumdaki kullanıcı bilgisi yenilenir; Swagger veya başka istemciden kaydedilen profile_image_url de avatar ve fotoğraf önizlemesinde gösterilir. Fotoğraf bulunmadığında harf görünümü korunur; ağ hatasında mevcut profil kalır.
+- Frontend profil fotoğrafı yükleme POST /users/me/avatar endpoint’ine bağlandı. Seçilen görsel önizlenir ve Kaydet sırasında file alanıyla multipart gönderilir; JSON profil güncellemesi yerel fotoğraf URI’sini göndermez. 5 MB ön kontrolü, 45 saniye yükleme zaman aşımı, yükleme göstergesi ve tekrarlı kaydetme engeli eklendi. Yüklenen kullanıcı bilgisi oturuma aktarılır; sonraki profil güncellemesi başarısız olsa da fotoğraf korunur ve kısmi başarı açıklanır. API işlemleri ekran dosyasında kalır. README güncellendi; yeni frontend bağımlılığı veya ortam değişkeni yok.
+- Profil bannerındaki çizim plak ve nota ikonu yerine assets/logo3.png eklendi; biyografi alanı korundu, görsele ek zemin uygulanmadı.
+- Ortak logo görseli logo2.png ile değiştirildi; tüm ekranlarda logonun krem zemini ve dış çerçevesi kaldırıldı.
+- Assets içindeki logo.png ortak BrandLogo bileşeniyle giriş, kayıt, profil başlığı ve ana sayfaya eklendi. Yatay oranı korunur; koyu logo yazılarının okunması için krem zemin kullanılır.
+- Alt menüde ikon arkasındaki dikdörtgen seçim zemini kaldırıldı. Hover, klavye odağı, dokunma ve seçili durumda ikon yay animasyonuyla büyür ve vurgu rengine geçer; üstteki kayan gösterge korundu.
+- Alt menünün yalnız üst köşelerine hafif yuvarlaklık eklendi. Seçili sekmenin üstündeki turuncu gösterge, sekme değişimlerinde yay animasyonuyla kayar; konumu menünün ölçülen genişliğine göre hesaplanır.
+- Kullanıcı isteğiyle alt menünün oval dış çerçevesi ve dış boşlukları kaldırıldı; menü alt alanı kenardan kenara kaplar. İkonlar ve vurgulu Paylaş butonu korundu.
+- Alt menü kenarlardan boşluklu, yuvarlatılmış yüzen bar olarak yeniden tasarlandı. İkonlar ve yazılar dengelendi; aktif sekmeye hafif turuncu zemin, ortadaki Paylaş butonuna sıcak gradyan ve basılma efekti eklendi.
+- Ana sayfa yalnız Music App başlığıyla eklendi; giriş sonrası bu ekran açılır. Ana Sayfa, Keşfet, ortada büyük turuncu Paylaş, Bildirimler ve Profil sekmelerinden oluşan alt menü eklendi. Profil mevcut ekrana bağlandı; diğer yeni bölümler şimdilik Yakında ekranı gösterir. Profil düzenlenirken menü gizlenir. Geliştirici önizlemesi yeni menüyü de gösterir.
+- Kullanıcı isteğiyle frontend src yapısı components, lib ve screens olarak sadeleştirildi. API istekleri ilgili ekran dosyalarına taşındı; App.tsx oturum ve ekran geçişlerini yönetir. services ve boş hooks/types/utils klasörleri ile frontend test dosyası kaldırıldı. Renkler ve ortak oturum tipleri lib içine taşındı; README güncellendi. Yeni bağımlılık, migration veya ortam değişkeni gerekmiyor.
+- Yerel frontend/.env API adresi Android emülatörü için http://10.0.2.2:8000 olarak ayarlandı. Ortam değişikliğinin uygulanması için Expo yeniden başlatılmalı. Dosyadaki adres doğrulandı; emülatörden bağlantı testi yapılmadı.
+- Çıkış yap butonu sabit alt alandan profilin ScrollView içeriğinin sonuna taşındı; sayfa aşağı kaydırıldığında görünür. Mevcut buton tasarımı ve çıkış işlemi korundu.
+- Çıkış yap butonu profil paletine uygun çerçeveli, yuvarlatılmış ve ikonlu tasarımla yenilendi. Basılma geri bildirimi, işlem sırasında yükleme göstergesi ve erişilebilir meşgul durumu eklendi; çıkış akışı korundu.
+- Profil kapağındaki slogan kullanıcının biyografisiyle değiştirildi, alttaki tekrar kaldırıldı. Kapak uzun biyografilerde büyür; boş biyografi için açıklama gösterilir.
+- Profil ekranı plak temalı gradyan kapak, belirgin avatar, turuncu düzenleme butonu, madalyon rozetler ve müzik türü puan çubuklarıyla yenilendi. Fotoğraf önizlemesi, profil işlemleri ve örnek veri etiketleri korundu.
+- Kullanıcı isteğiyle son Android/web API adresi ayrımı geri alındı; istemci tekrar yalnız EXPO_PUBLIC_API_URL kullanıyor. Backend ayarları korunuyor.
+- Kullanıcı isteğiyle otomatik emülatör/API yönlendirme başlatıcısı, ilgili testler ve README açıklamaları kaldırıldı; npm start ve npm run android standart Expo komutlarına döndürüldü.
 - Profil ve profil düzenleme ekranlarının ortak renkleri giriş/kayıt paletine bağlandı: sıcak antrasit yüzeyler, krem metinler, turuncu vurgular ve adaçayı ikincil renkleri. Ekranların yerleşimi, ölçüleri ve bileşenleri korundu.
 - Login ve kayıt ekranları sıcak antrasit, krem, turuncu ve adaçayı renkleriyle yenilendi. Auth paleti ayrı dosyada tanımlandı.
 - Giriş ekranına plak simgesi ve yeni başlık düzeni eklendi; mor gradyan butonlar düz turuncu butonlarla değiştirildi. Form alanları, odak renkleri ve kayıt başarı görünümü aynı tasarıma uyarlandı.
@@ -14,6 +33,13 @@ Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. 
 
 ### Yapılan kontroller
 
+- Mobil yükleme düzeltmesi sonrası npm run typecheck ve npm run lint başarılı. Android JavaScript paketi --no-bytecode ile oluşturuldu; standart export Hermes bytecode üretiminde exit code 6 ile başarısız oldu. Emülatörde gerçek yükleme henüz denenmedi.
+- Frontend fotoğraf entegrasyonu sonrası npm run typecheck ve npm run lint başarılı; git diff --check temiz. Android emülatörden gerçek fotoğraf yükleme ve web uçtan uca kontrolü yapılmadı.
+- Logo entegrasyonunda kaynak görsel incelendi; npm run typecheck ve npm run lint başarılı, git diff --check temiz. Emülatörde görsel kontrol yapılmadı.
+- Alt menü tasarım yenilemesi sonrası npm run typecheck ve npm run lint başarılı. Emülatörde görsel kontrol yapılmadı.
+- Ana sayfa ve alt menü sonrası npm run typecheck ve npm run lint başarılı; git diff --check temiz. Emülatörde görsel/etkileşim kontrolü yapılmadı. Yeni bağımlılık, migration veya ortam değişkeni yok.
+- Frontend klasör/istek düzenlemesi sonrası npm run typecheck ve npm run lint başarılı. Kullanıcı isteğiyle frontend testleri kaldırıldı; API/emülatör uçtan uca kontrolü yapılmadı.
+- Profil tasarımı sonrası npm run typecheck ve npm run lint başarılı. Yeni tasarımın tarayıcı/emülatörde görsel kontrolü yapılmadı. Yeni bağımlılık, migration veya ortam değişkeni yok.
 - Frontend: npm run typecheck ve npm run lint başarılı.
 - node --test tests/auth.test.cjs: 8 test başarılı.
 - Emülatör veya tarayıcıda görsel kontrol yapılmadı.

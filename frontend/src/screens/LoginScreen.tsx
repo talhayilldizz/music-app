@@ -1,4 +1,6 @@
-import { authPalette as palette } from "../constants/authPalette";
+import BrandLogo from "../components/BrandLogo";
+import { ApiError, type AuthSession, type AuthUser } from "../lib/auth";
+import { authPalette as palette } from "../lib/authPalette";
 import { useRef, useState, type ComponentRef } from "react";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import {
@@ -23,12 +25,12 @@ export interface LoginCredentials {
 }
 
 interface LoginScreenProps {
-    onSubmit: (credentials: LoginCredentials) => Promise<void>;
+    onSuccess: (session: AuthSession) => void;
     onGoToRegister: () => void;
 }
 
 export default function LoginScreen({
-    onSubmit,
+    onSuccess,
     onGoToRegister,
 }: LoginScreenProps) {
     const [email, setEmail] = useState("");
@@ -65,7 +67,17 @@ export default function LoginScreen({
         submittingRef.current = true;
         setIsSubmitting(true);
         try {
-            await onSubmit({ email: normalizedEmail, password });
+            const result = await request<{ access_token: string; expires_in: number }>(
+                "/auth/login", "POST", { email: normalizedEmail, password }
+            );
+            const expiresAt = Date.now() + result.expires_in * 1000;
+            try {
+                const user = await request<AuthUser>("/auth/me", "GET", undefined, result.access_token);
+                onSuccess({ token: result.access_token, expiresAt, user });
+            } catch (error) {
+                await request("/auth/logout", "POST", undefined, result.access_token).catch(() => undefined);
+                throw error;
+            }
         } catch (caughtError) {
             setError(
                 caughtError instanceof Error
@@ -81,12 +93,8 @@ export default function LoginScreen({
     return (
         <AuthShell>
             <View style={styles.hero}>
-                <View style={styles.logoShadow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                    <View style={styles.recordGroove}>
-                        <View style={styles.recordLabel}>
-                            <Ionicons name="musical-note" size={30} color={palette.charcoal} />
-                        </View>
-                    </View>
+                <View style={styles.logoContainer}>
+                    <BrandLogo />
                 </View>
 
                 <Text style={styles.eyebrowText}>
@@ -181,19 +189,7 @@ export default function LoginScreen({
 
 const styles = StyleSheet.create({
     hero: { alignItems: "flex-start", paddingTop: 8 },
-    logoShadow: {
-        width: 96, height: 96, borderRadius: 48, backgroundColor: "#10120F",
-        borderWidth: 1, borderColor: palette.border, alignItems: "center",
-        justifyContent: "center", marginBottom: 28,
-    },
-    recordGroove: {
-        width: 78, height: 78, borderRadius: 39, borderWidth: 1,
-        borderColor: palette.border, alignItems: "center", justifyContent: "center",
-    },
-    recordLabel: {
-        width: 48, height: 48, borderRadius: 24, backgroundColor: palette.accent,
-        alignItems: "center", justifyContent: "center",
-    },
+    logoContainer: { width: "100%", marginBottom: 24 },
     eyebrowText: {
         fontSize: 10,
         fontWeight: "700",
@@ -240,3 +236,41 @@ const styles = StyleSheet.create({
     },
     privacyText: { fontSize: 11, color: palette.subtle },
 });
+
+async function request<T>(path: string, method: string, body?: unknown, token?: string): Promise<T> {
+  const baseUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
+  if (!baseUrl) throw new Error("API adresi tanımlı değil. EXPO_PUBLIC_API_URL ayarını kontrol et.");
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers: {
+        Accept: "application/json",
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (response.status === 204) return undefined as T;
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      const detail = data?.detail;
+      const message = typeof detail === "string" ? detail
+        : response.status === 422 ? "Bilgilerin biçimini ve uzunluğunu kontrol et."
+        : response.status === 429 ? "Çok fazla deneme yaptın. Bir süre sonra tekrar dene."
+        : response.status === 401 ? "Oturumun sona erdi. Tekrar giriş yap."
+        : "İşlem tamamlanamadı. Tekrar dene.";
+      throw new ApiError(message, response.status);
+    }
+    if (data === null) throw new Error("Sunucudan geçersiz yanıt alındı.");
+    return data as T;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    if (controller.signal.aborted) throw new Error("Sunucu yanıt vermedi. Tekrar dene.");
+    throw new Error("Sunucuya bağlanılamadı. API adresini ve bağlantını kontrol et.");
+  } finally {
+    clearTimeout(timeout);
+  }
+}
