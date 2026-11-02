@@ -1,3 +1,4 @@
+import { palette } from "../constants/palette";
 
 import { useState } from "react";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
@@ -201,7 +202,7 @@ export default function ProfileScreen({
 
         <View style={styles.spotifyCard}>
           <View style={styles.spotifyIcon}>
-            <Ionicons name="musical-notes" size={28} color="#1ED760" />
+            <Ionicons name="musical-notes" size={28} color={palette.mint} />
           </View>
           <View style={styles.spotifyContent}>
             <Text style={styles.spotifyTitle}>Müziğini profiline taşı</Text>
@@ -475,7 +476,7 @@ export default function ProfileScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#0D0E16",
+    backgroundColor: palette.charcoal,
   },
   content: {
     paddingHorizontal: 18,
@@ -502,27 +503,27 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 9,
-    backgroundColor: "#292041",
+    backgroundColor: palette.surfaceAccent,
     alignItems: "center",
     justifyContent: "center",
   },
   brandIconText: {
-    color: "#B69AFF",
+    color: palette.lilac,
     fontSize: 19,
   },
   brandName: {
-    color: "#FFFFFF",
+    color: palette.text,
     fontSize: 17,
     fontWeight: "700",
   },
   headerTag: {
-    backgroundColor: "#1D1B2C",
+    backgroundColor: palette.surface,
     paddingHorizontal: 11,
     paddingVertical: 7,
     borderRadius: 10,
   },
   headerTagText: {
-    color: "#B69AFF",
+    color: palette.lilac,
     fontSize: 10,
     fontWeight: "700",
     letterSpacing: 1,
@@ -530,11 +531,11 @@ const styles = StyleSheet.create({
 
   // PROFIL KARTI
   profileCard: {
-    backgroundColor: "#1B1B2A",
+    backgroundColor: palette.surface,
     borderRadius: 22,
     padding: 18,
     borderWidth: 1,
-    borderColor: "#302B44",
+    borderColor: palette.surfaceAccent,
   },
   profileIdentity: {
     flexDirection: "row",
@@ -550,12 +551,12 @@ const styles = StyleSheet.create({
     width: 76,
     height: 76,
     borderRadius: 38,
-    backgroundColor: "#7656E8",
+    backgroundColor: palette.lilac,
     alignItems: "center",
     justifyContent: "center",
   },
   avatarLetter: {
-    color: "#FFFFFF",
+    color: palette.charcoal,
     fontSize: 32,
     fontWeight: "700",
   },
@@ -563,24 +564,24 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   identityCaption: {
-    color: "#B69AFF",
+    color: palette.lilac,
     fontSize: 10,
     fontWeight: "700",
     letterSpacing: 1.2,
     marginBottom: 5,
   },
   username: {
-    color: "#FFFFFF",
+    color: palette.text,
     fontSize: 22,
     fontWeight: "700",
   },
   handle: {
-    color: "#9D9AAC",
+    color: palette.muted,
     fontSize: 13,
     marginTop: 3,
   },
   bio: {
-    color: "#C7C4D4",
+    color: palette.muted,
     fontSize: 13,
     lineHeight: 20,
     marginTop: 18,
@@ -592,7 +593,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 20,
     paddingVertical: 15,
-    backgroundColor: "#242337",
+    backgroundColor: palette.surface,
     borderRadius: 14,
   },
   statItem: {
@@ -600,19 +601,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   statNumber: {
-    color: "#FFFFFF",
+    color: palette.text,
     fontSize: 17,
     fontWeight: "700",
   },
   statLabel: {
-    color: "#A7A3B8",
+    color: palette.muted,
     fontSize: 11,
     marginTop: 5,
   },
   statSeparator: {
     width: 1,
     height: 26,
-    backgroundColor: "#403B55",
+    backgroundColor: palette.surfaceAccent,
   },
 
   // PROFIL ISLEMLERI
@@ -623,35 +624,35 @@ const styles = StyleSheet.create({
   },
   editButton: {
     flex: 1,
-    backgroundColor: "#39344D",
+    backgroundColor: palette.surfaceAccent,
     borderRadius: 12,
     paddingVertical: 13,
     alignItems: "center",
     justifyContent: "center",
   },
   editButtonText: {
-    color: "#FFFFFF",
+    color: palette.text,
     fontSize: 13,
     fontWeight: "700",
   },
   spotifyCard: {
     marginTop: 14, padding: 16, borderRadius: 18,
-    backgroundColor: "#15251E", borderWidth: 1, borderColor: "#294536",
+    backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.mintSurface,
     flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 12,
   },
   spotifyIcon: {
-    width: 46, height: 46, borderRadius: 14, backgroundColor: "#203A2B",
+    width: 46, height: 46, borderRadius: 14, backgroundColor: palette.surface,
     alignItems: "center", justifyContent: "center",
   },
   spotifyContent: { flex: 1, minWidth: 150 },
-  spotifyTitle: { color: "#ECF8F0", fontSize: 14, fontWeight: "700" },
-  spotifyDescription: { color: "#9DB5A6", fontSize: 12, lineHeight: 18, marginTop: 4 },
+  spotifyTitle: { color: palette.text, fontSize: 14, fontWeight: "700" },
+  spotifyDescription: { color: palette.muted, fontSize: 12, lineHeight: 18, marginTop: 4 },
   spotifyButton: {
     paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12,
-    backgroundColor: "#244A32", alignItems: "center", minHeight: 46,
+    backgroundColor: palette.mintSurface, alignItems: "center", minHeight: 46,
   },
-  spotifyButtonText: { color: "#A9E7BC", fontSize: 12, fontWeight: "700" },
-  spotifySoon: { color: "#8FB79B", fontSize: 10, marginTop: 3 },
+  spotifyButtonText: { color: palette.mint, fontSize: 12, fontWeight: "700" },
+  spotifySoon: { color: palette.muted, fontSize: 10, marginTop: 3 },
   // BOLUM BASLIKLARI
   sectionHeader: {
     flexDirection: "row",
@@ -661,12 +662,12 @@ const styles = StyleSheet.create({
     marginBottom: 13,
   },
   sectionTitle: {
-    color: "#FFFFFF",
+    color: palette.text,
     fontSize: 17,
     fontWeight: "700",
   },
   demoLabel: {
-    color: "#858197",
+    color: palette.subtle,
     fontSize: 10,
   },
 
@@ -678,7 +679,7 @@ const styles = StyleSheet.create({
   badgeCard: {
     flex: 1,
     minWidth: 0,
-    backgroundColor: "#20202E",
+    backgroundColor: palette.surface,
     borderRadius: 12,
     paddingVertical: 12,
     paddingHorizontal: 5,
@@ -686,11 +687,11 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   badgeSymbol: {
-    color: "#D8AB72",
+    color: palette.peach,
     fontSize: 20,
   },
   badgeLabel: {
-    color: "#CAC6D8",
+    color: palette.muted,
     fontSize: 10,
     textAlign: "center",
   },
@@ -708,17 +709,17 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 11,
     paddingVertical: 10,
-    backgroundColor: "#292340",
+    backgroundColor: palette.surfaceAccent,
     borderWidth: 1,
-    borderColor: "#403354",
+    borderColor: palette.surfaceAccent,
   },
   genreName: {
-    color: "#E4D8FF",
+    color: palette.muted,
     fontSize: 12,
     fontWeight: "600",
   },
   genreScore: {
-    color: "#AD99D4",
+    color: palette.lilac,
     fontSize: 11,
   },
 
@@ -726,7 +727,7 @@ const styles = StyleSheet.create({
   tabs: {
     flexDirection: "row",
     gap: 5,
-    backgroundColor: "#1A1B28",
+    backgroundColor: palette.surface,
     borderRadius: 13,
     padding: 5,
     marginTop: 27,
@@ -739,20 +740,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   activeTab: {
-    backgroundColor: "#8B62E9",
+    backgroundColor: palette.lilac,
   },
   tabText: {
-    color: "#AAA5BB",
+    color: palette.muted,
     fontSize: 12,
     fontWeight: "600",
   },
   activeTabText: {
-    color: "#FFFFFF",
+    color: palette.charcoal,
   },
 
   // BOS DURUM
   emptyState: {
-    backgroundColor: "#1B1B29",
+    backgroundColor: palette.surface,
     borderRadius: 18,
     padding: 30,
     alignItems: "center",
@@ -763,22 +764,22 @@ const styles = StyleSheet.create({
     width: 54,
     height: 54,
     borderRadius: 27,
-    backgroundColor: "#302549",
+    backgroundColor: palette.surfaceAccent,
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 14,
   },
   emptyIcon: {
-    color: "#B496FF",
+    color: palette.lilac,
     fontSize: 28,
   },
   emptyTitle: {
-    color: "#FFFFFF",
+    color: palette.text,
     fontSize: 15,
     fontWeight: "700",
   },
   emptyDescription: {
-    color: "#A6A2B5",
+    color: palette.muted,
     fontSize: 12,
     lineHeight: 18,
     textAlign: "center",
@@ -792,7 +793,7 @@ const styles = StyleSheet.create({
   postCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#1F1F2D",
+    backgroundColor: palette.surface,
     padding: 13,
     borderRadius: 14,
     gap: 13,
@@ -800,25 +801,25 @@ const styles = StyleSheet.create({
   albumPlaceholder: {
     width: 54,
     height: 54,
-    backgroundColor: "#352750",
+    backgroundColor: palette.surfaceAccent,
     borderRadius: 11,
     alignItems: "center",
     justifyContent: "center",
   },
   albumIcon: {
-    color: "#BD9CFF",
+    color: palette.lilac,
     fontSize: 26,
   },
   postDetails: {
     flex: 1,
   },
   trackTitle: {
-    color: "#FFFFFF",
+    color: palette.text,
     fontSize: 14,
     fontWeight: "700",
   },
   artistName: {
-    color: "#A6A2B5",
+    color: palette.muted,
     fontSize: 12,
     marginTop: 5,
   },
@@ -835,15 +836,15 @@ const styles = StyleSheet.create({
   },
   previewPhotoContainer: {
     overflow: "hidden",
-    backgroundColor: "#1D1F29",
+    backgroundColor: palette.surface,
   },
   previewPlaceholder: {
-    backgroundColor: "#7656E8",
+    backgroundColor: palette.lilac,
     justifyContent: "center",
     alignItems: "center",
   },
   previewLetter: {
-    color: "#FFFFFF",
+    color: palette.charcoal,
     fontSize: 100,
     fontWeight: "700",
   },
@@ -858,7 +859,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   closeButtonText: {
-    color: "#FFFFFF",
+    color: palette.text,
     fontSize: 30,
     fontWeight: "300",
     lineHeight: 34,
