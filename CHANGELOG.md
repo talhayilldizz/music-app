@@ -3,7 +3,7 @@
 Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. Yeni kayıtlar en üste, bu açıklamanın altına yazılır. Aynı gün aynı geliştiricinin değişiklikleri tek tarih/isim başlığı altında biriktirilir; her iş için yeni başlık açılmaz. Bu günlük Git commit mesajının yerine geçmez.
 
 
-## 2026-11-02 — Codex
+## 2026-11-02 — Talha
 
 ### Yapılan değişiklikler
 
