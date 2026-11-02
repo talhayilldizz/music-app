@@ -1,9 +1,14 @@
-import { palette } from "../constants/palette";
+import BrandLogo from "../components/BrandLogo";
+import { ApiError, type AuthUser } from "../lib/auth";
+import { palette } from "../lib/palette";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { BlurView } from "expo-blur";
+import { LinearGradient } from "expo-linear-gradient";
 import {
+  ActivityIndicator,
+  Alert,
   Image,
   Modal,
   Pressable,
@@ -33,6 +38,9 @@ export interface ProfileData {
 interface ProfileScreenProps {
   profile: ProfileData;
   onEdit: () => void;
+  onLogout?: () => void;
+  onProfileLoaded?: (user: AuthUser) => void;
+  token?: string;
 }
 
 type ProfileTab = "posts" | "series" | "likes";
@@ -62,9 +70,24 @@ const DEMO_BADGES = [
 export default function ProfileScreen({
   profile,
   onEdit,
+  onLogout,
+  onProfileLoaded,
+  token,
 }: ProfileScreenProps) {
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<ProfileTab>("posts");
+
+  useEffect(() => {
+    if (!token || !onProfileLoaded) return;
+    let active = true;
+    request<AuthUser>("/auth/me", "GET", undefined, token)
+      .then((user) => { if (active) onProfileLoaded(user); })
+      .catch(() => {
+        // Bağlantı hatasında oturumdaki mevcut profil görünmeye devam eder.
+      });
+    return () => { active = false; };
+  }, [token, onProfileLoaded]);
 
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -78,6 +101,23 @@ export default function ProfileScreen({
   const avatarLetter =
     profile.username.trim().charAt(0).toUpperCase() || "?";
 
+  const handleLogout = async () => {
+    if (!token || isLoggingOut) return;
+    setIsLoggingOut(true);
+    try {
+      await request("/auth/logout", "POST", undefined, token);
+      onLogout?.();
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        onLogout?.();
+      } else {
+        Alert.alert("Çıkış yapılamadı", error instanceof Error ? error.message : "Tekrar dene.");
+      }
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
+
   const closePreview = () => setIsPreviewOpen(false);
 
   return (
@@ -90,11 +130,7 @@ export default function ProfileScreen({
         {/* UST BASLIK */}
         <View style={styles.header}>
           <View style={styles.brand}>
-            <View style={styles.brandIcon}>
-              <Text style={styles.brandIconText}>♫</Text>
-            </View>
-
-            <Text style={styles.brandName}>Music App</Text>
+            <BrandLogo compact />
           </View>
 
           <View style={styles.headerTag}>
@@ -106,97 +142,117 @@ export default function ProfileScreen({
 
         {/* PROFIL KARTI */}
         <View style={styles.profileCard}>
-          <View style={styles.profileIdentity}>
-            <Pressable
-              onPress={() => setIsPreviewOpen(true)}
-              accessibilityRole="button"
-              accessibilityLabel="Profil fotoğrafını büyüt"
-            >
-              {profile.avatarUrl ? (
-                <Image
-                  source={{ uri: profile.avatarUrl }}
-                  style={styles.avatar}
-                />
-              ) : (
-                <View style={styles.avatarPlaceholder}>
-                  <Text style={styles.avatarLetter}>
-                    {avatarLetter}
-                  </Text>
-                </View>
-              )}
-            </Pressable>
-
-            <View style={styles.identityText}>
-              <Text style={styles.identityCaption}>
-                KULLANICI PROFİLİ
+          <LinearGradient
+            colors={["#454B34", "#282D23", "#22251F"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.cover}
+          >
+            <View style={styles.coverCopy}>
+              <Text style={styles.coverEyebrow}>HER PROFİL BİR PLAK.</Text>
+              <Text style={styles.coverTitle}>
+                {profile.bio?.trim() || "Henüz biyografi eklenmedi."}
               </Text>
-
-              <Text
-                style={styles.username}
-                numberOfLines={1}
+            </View>
+            <Image
+              source={require("../../assets/logo3.png")}
+              style={styles.bannerLogo}
+              resizeMode="contain"
+              pointerEvents="none"
+              accessible={false}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            />
+          </LinearGradient>
+          <View style={styles.profileBody}>
+            <View style={styles.profileIdentity}>
+              <Pressable
+                onPress={() => setIsPreviewOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Profil fotoğrafını büyüt"
               >
-                {profile.username}
-              </Text>
+                {profile.avatarUrl ? (
+                  <Image
+                    source={{ uri: profile.avatarUrl }}
+                    style={styles.avatar}
+                    resizeMode="cover"
+                    accessibilityLabel="Profil fotoğrafı"
+                  />
+                ) : (
+                  <View style={styles.avatarPlaceholder}>
+                    <Text style={styles.avatarLetter}>
+                      {avatarLetter}
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
 
-              <Text
-                style={styles.handle}
-                numberOfLines={1}
+              <View style={styles.identityText}>
+                <Text style={styles.identityCaption}>
+                  MÜZİKLE KENDİN OL
+                </Text>
+
+                <Text
+                  style={styles.username}
+                  numberOfLines={1}
+                >
+                  {profile.username}
+                </Text>
+
+                <Text
+                  style={styles.handle}
+                  numberOfLines={1}
+                >
+                  @{profile.username}
+                </Text>
+              </View>
+            </View>
+
+            {/* ISTATISTIKLER */}
+            <View style={styles.stats}>
+              <View style={styles.statItem}>
+                <Text style={styles.statNumber}>
+                  {profile.followerCount}
+                </Text>
+                <Text style={styles.statLabel}>Takipçi</Text>
+              </View>
+
+              <View style={styles.statSeparator} />
+
+              <View style={styles.statItem}>
+                <Text style={styles.statNumber}>
+                  {profile.followingCount}
+                </Text>
+                <Text style={styles.statLabel}>
+                  Takip Edilen
+                </Text>
+              </View>
+
+              <View style={styles.statSeparator} />
+
+              <View style={styles.statItem}>
+                <Text style={styles.statNumber}>
+                  {profile.posts.length}
+                </Text>
+                <Text style={styles.statLabel}>
+                  Paylaşım
+                </Text>
+              </View>
+            </View>
+
+            {/* PROFIL ISLEMLERI */}
+            <View style={styles.actionRow}>
+              <Pressable
+                style={styles.editButton}
+                onPress={onEdit}
+                accessibilityRole="button"
+                accessibilityLabel="Profili düzenle"
               >
-                @{profile.username}
-              </Text>
+                <Ionicons name="create-outline" size={18} color={palette.charcoal} />
+                <Text style={styles.editButtonText}>Profili düzenle</Text>
+              </Pressable>
+
             </View>
-          </View>
-
-          <Text style={styles.bio}>
-            {profile.bio?.trim() ||
-              "Henüz biyografi eklenmedi."}
-          </Text>
-
-          {/* ISTATISTIKLER */}
-          <View style={styles.stats}>
-            <View style={styles.statItem}>
-              <Text style={styles.statNumber}>
-                {profile.followerCount}
-              </Text>
-              <Text style={styles.statLabel}>Takipçi</Text>
-            </View>
-
-            <View style={styles.statSeparator} />
-
-            <View style={styles.statItem}>
-              <Text style={styles.statNumber}>
-                {profile.followingCount}
-              </Text>
-              <Text style={styles.statLabel}>
-                Takip Edilen
-              </Text>
-            </View>
-
-            <View style={styles.statSeparator} />
-
-            <View style={styles.statItem}>
-              <Text style={styles.statNumber}>
-                {profile.posts.length}
-              </Text>
-              <Text style={styles.statLabel}>
-                Paylaşım
-              </Text>
-            </View>
-          </View>
-
-          {/* PROFIL ISLEMLERI */}
-          <View style={styles.actionRow}>
-            <Pressable
-              style={styles.editButton}
-              onPress={onEdit}
-              accessibilityRole="button"
-              accessibilityLabel="Profili düzenle"
-            >
-              <Text style={styles.editButtonText}>
-                ✎  Profili Düzenle
-              </Text>
-            </Pressable>
-
           </View>
         </View>
 
@@ -222,7 +278,7 @@ export default function ProfileScreen({
         {/* ROZETLER */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>
-            Kazanılan Rozetler
+            Küçük başarılar, büyük ritimler
           </Text>
 
           <Text style={styles.demoLabel}>
@@ -236,9 +292,9 @@ export default function ProfileScreen({
               key={badge.label}
               style={styles.badgeCard}
             >
-              <Text style={styles.badgeSymbol}>
-                {badge.symbol}
-              </Text>
+              <View style={styles.badgeMedallion}>
+                <Text style={styles.badgeSymbol}>{badge.symbol}</Text>
+              </View>
               <Text
                 style={styles.badgeLabel}
                 numberOfLines={1}
@@ -252,7 +308,7 @@ export default function ProfileScreen({
         {/* MUZIK TURLERI */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>
-            Favori Müzik Türleri
+            Müzik DNA’sı
           </Text>
 
           <Text style={styles.demoLabel}>
@@ -270,9 +326,10 @@ export default function ProfileScreen({
                 {genre.name}
               </Text>
 
-              <Text style={styles.genreScore}>
-                {genre.score.toFixed(1)}/10
-              </Text>
+              <View style={styles.genreTrack}>
+                <View style={[styles.genreFill, { width: `${genre.score * 10}%` }]} />
+              </View>
+              <Text style={styles.genreScore}>{genre.score.toFixed(1)}</Text>
             </View>
           ))}
         </View>
@@ -365,8 +422,7 @@ export default function ProfileScreen({
             </Text>
 
             <Text style={styles.emptyDescription}>
-              Bu bölüm backend entegrasyonuyla
-              geliştirilecek.
+              Şarkıların bir hikâyeye dönüşsün. Seriler yakında burada.
             </Text>
           </View>
         )}
@@ -385,6 +441,31 @@ export default function ProfileScreen({
             <Text style={styles.emptyDescription}>
               Beğendiğin gönderiler burada listelenecek.
             </Text>
+          </View>
+        )}
+        {token && onLogout && (
+          <View style={styles.logoutFooter}>
+                <Pressable
+                  onPress={() => void handleLogout()}
+                  disabled={isLoggingOut}
+                  accessibilityRole="button"
+                  accessibilityLabel={isLoggingOut ? "Çıkış yapılıyor" : "Çıkış yap"}
+                  accessibilityState={{ disabled: isLoggingOut, busy: isLoggingOut }}
+                  style={({ pressed }) => [
+                    styles.logoutButton,
+                    pressed && styles.logoutButtonPressed,
+                    isLoggingOut && styles.logoutButtonDisabled,
+                  ]}
+                >
+                  {isLoggingOut ? (
+                    <ActivityIndicator size="small" color={palette.accent} />
+                  ) : (
+                    <Ionicons name="log-out-outline" size={20} color={palette.accent} />
+                  )}
+                  <Text style={styles.logoutText}>
+                    {isLoggingOut ? "Çıkış yapılıyor…" : "Çıkış yap"}
+                  </Text>
+                </Pressable>
           </View>
         )}
       </ScrollView>
@@ -474,13 +555,45 @@ export default function ProfileScreen({
 }
 
 const styles = StyleSheet.create({
+  logoutFooter: { marginTop: 28 },
+  logoutButton: {
+    minHeight: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: palette.border,
+    backgroundColor: palette.surface,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+  },
+  logoutButtonPressed: {
+    backgroundColor: palette.surfaceAccent,
+    borderColor: palette.accent,
+  },
+  logoutButtonDisabled: { opacity: 0.6 },
+  logoutText: {
+    color: palette.accent,
+    fontSize: 14,
+    fontWeight: "600",
+  },
+
+  cover: { minHeight: 164, padding: 22, paddingBottom: 40, overflow: "hidden", justifyContent: "center" },
+  coverCopy: { zIndex: 1, maxWidth: "65%" },
+  coverEyebrow: { color: palette.mint, fontSize: 9, letterSpacing: 1.7, fontWeight: "700", marginBottom: 10 },
+  coverTitle: { color: palette.text, fontSize: 18, lineHeight: 26, letterSpacing: -0.3, fontWeight: "600" },
+  bannerLogo: { position: "absolute", right: 12, top: 10, width: "30%", height: 144 },
+  profileBody: { padding: 20 },
+  badgeMedallion: { width: 40, height: 40, borderRadius: 20, backgroundColor: palette.surfaceAccent, alignItems: "center", justifyContent: "center" },
   container: {
     flex: 1,
     backgroundColor: palette.charcoal,
   },
   content: {
-    paddingHorizontal: 18,
-    paddingTop: 12,
+    paddingHorizontal: 20,
+    paddingTop: 20,
     paddingBottom: 50,
     width: "100%",
     maxWidth: 600,
@@ -494,28 +607,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 20,
   },
-  brand: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 9,
-  },
-  brandIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 9,
-    backgroundColor: palette.surfaceAccent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  brandIconText: {
-    color: palette.lilac,
-    fontSize: 19,
-  },
-  brandName: {
-    color: palette.text,
-    fontSize: 17,
-    fontWeight: "700",
-  },
+  brand: { flex: 1, maxWidth: 210, marginRight: 12 },
   headerTag: {
     backgroundColor: palette.surface,
     paddingHorizontal: 11,
@@ -532,25 +624,30 @@ const styles = StyleSheet.create({
   // PROFIL KARTI
   profileCard: {
     backgroundColor: palette.surface,
-    borderRadius: 22,
-    padding: 18,
+    borderRadius: 26,
+    overflow: "hidden",
     borderWidth: 1,
-    borderColor: palette.surfaceAccent,
+    borderColor: palette.border,
   },
   profileIdentity: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 15,
+    gap: 16,
+    marginTop: -44,
   },
   avatar: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    borderWidth: 5,
+    borderColor: palette.surface,
   },
   avatarPlaceholder: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    borderWidth: 5,
+    borderColor: palette.surface,
     backgroundColor: palette.lilac,
     alignItems: "center",
     justifyContent: "center",
@@ -562,6 +659,7 @@ const styles = StyleSheet.create({
   },
   identityText: {
     flex: 1,
+    paddingTop: 46,
   },
   identityCaption: {
     color: palette.lilac,
@@ -572,19 +670,14 @@ const styles = StyleSheet.create({
   },
   username: {
     color: palette.text,
-    fontSize: 22,
+    fontSize: 25,
+    letterSpacing: -0.8,
     fontWeight: "700",
   },
   handle: {
     color: palette.muted,
     fontSize: 13,
     marginTop: 3,
-  },
-  bio: {
-    color: palette.muted,
-    fontSize: 13,
-    lineHeight: 20,
-    marginTop: 18,
   },
 
   // ISTATISTIKLER
@@ -624,14 +717,17 @@ const styles = StyleSheet.create({
   },
   editButton: {
     flex: 1,
-    backgroundColor: palette.surfaceAccent,
-    borderRadius: 12,
+    backgroundColor: palette.accent,
+    borderRadius: 14,
+    flexDirection: "row",
+    gap: 8,
+    minHeight: 48,
     paddingVertical: 13,
     alignItems: "center",
     justifyContent: "center",
   },
   editButtonText: {
-    color: palette.text,
+    color: palette.charcoal,
     fontSize: 13,
     fontWeight: "700",
   },
@@ -663,8 +759,9 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     color: palette.text,
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: "700",
+    flex: 1,
   },
   demoLabel: {
     color: palette.subtle,
@@ -680,8 +777,10 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     backgroundColor: palette.surface,
-    borderRadius: 12,
-    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: palette.border,
+    borderRadius: 18,
+    paddingVertical: 18,
     paddingHorizontal: 5,
     alignItems: "center",
     gap: 7,
@@ -698,30 +797,16 @@ const styles = StyleSheet.create({
 
   // MUZIK TURLERI
   genresContainer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
+    backgroundColor: palette.surface,
+    borderRadius: 20,
+    padding: 18,
+    gap: 18,
   },
-  genreChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    borderRadius: 10,
-    paddingHorizontal: 11,
-    paddingVertical: 10,
-    backgroundColor: palette.surfaceAccent,
-    borderWidth: 1,
-    borderColor: palette.surfaceAccent,
-  },
-  genreName: {
-    color: palette.muted,
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  genreScore: {
-    color: palette.lilac,
-    fontSize: 11,
-  },
+  genreChip: { flexDirection: "row", alignItems: "center", gap: 14 },
+  genreName: { color: palette.muted, fontSize: 12, fontWeight: "600", width: 95 },
+  genreScore: { color: palette.text, fontSize: 12, fontWeight: "700", width: 26, textAlign: "right" },
+  genreTrack: { flex: 1, height: 5, borderRadius: 3, backgroundColor: palette.surfaceAccent, overflow: "hidden" },
+  genreFill: { height: "100%", borderRadius: 3, backgroundColor: palette.mint },
 
   // GONDERI SEKMELERI
   tabs: {
@@ -740,7 +825,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   activeTab: {
-    backgroundColor: palette.lilac,
+    backgroundColor: palette.surfaceAccent,
   },
   tabText: {
     color: palette.muted,
@@ -748,13 +833,15 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   activeTabText: {
-    color: palette.charcoal,
+    color: palette.accent,
   },
 
   // BOS DURUM
   emptyState: {
-    backgroundColor: palette.surface,
-    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: palette.border,
+    borderStyle: "dashed",
+    borderRadius: 20,
     padding: 30,
     alignItems: "center",
     minHeight: 185,
@@ -865,3 +952,41 @@ const styles = StyleSheet.create({
     lineHeight: 34,
   },
 });
+
+async function request<T>(path: string, method: string, body?: unknown, token?: string): Promise<T> {
+  const baseUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
+  if (!baseUrl) throw new Error("API adresi tanımlı değil. EXPO_PUBLIC_API_URL ayarını kontrol et.");
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers: {
+        Accept: "application/json",
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (response.status === 204) return undefined as T;
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      const detail = data?.detail;
+      const message = typeof detail === "string" ? detail
+        : response.status === 422 ? "Bilgilerin biçimini ve uzunluğunu kontrol et."
+        : response.status === 429 ? "Çok fazla deneme yaptın. Bir süre sonra tekrar dene."
+        : response.status === 401 ? "Oturumun sona erdi. Tekrar giriş yap."
+        : "İşlem tamamlanamadı. Tekrar dene.";
+      throw new ApiError(message, response.status);
+    }
+    if (data === null) throw new Error("Sunucudan geçersiz yanıt alındı.");
+    return data as T;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    if (controller.signal.aborted) throw new Error("Sunucu yanıt vermedi. Tekrar dene.");
+    throw new Error("Sunucuya bağlanılamadı. API adresini ve bağlantını kontrol et.");
+  } finally {
+    clearTimeout(timeout);
+  }
+}

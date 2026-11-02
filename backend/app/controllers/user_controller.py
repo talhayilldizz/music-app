@@ -1,9 +1,12 @@
+import logging
 
+from app.services.avatar_service import delete_avatar, upload_avatar
 from fastapi import HTTPException
 from psycopg import Connection, sql
 from psycopg.errors import UniqueViolation
 
 from app.schemas.user_schema import UserRead, UserUpdate
+logger = logging.getLogger(__name__)
 
 
 UNIQUE_CONFLICT_MESSAGES = {
@@ -83,3 +86,33 @@ def update_user_profile(
         )
 
     return UserRead.model_validate(updated_user)
+
+
+def update_user_avatar(
+    connection: Connection,
+    current_user: UserRead,
+    content: bytes,
+) -> UserRead:
+    path, public_url = upload_avatar(current_user.id, content)
+
+    try:
+        updated_user = update_user_profile(
+            connection=connection,
+            current_user=current_user,
+            data=UserUpdate(profile_image_url=public_url),
+        )
+
+        connection.commit()
+        return updated_user
+
+    except Exception:
+        connection.rollback()
+
+        try:
+            delete_avatar(path)
+        except Exception:
+            logger.warning(
+                "Başarısız profil güncellemesinin yeni görseli temizlenemedi."
+            )
+
+        raise
