@@ -3,6 +3,28 @@
 Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. Yeni kayıtlar en üste, bu açıklamanın altına yazılır. Aynı gün aynı geliştiricinin değişiklikleri tek tarih/isim başlığı altında biriktirilir; her iş için yeni başlık açılmaz. Bu günlük Git commit mesajının yerine geçmez.
 
 
+## 2026-11-03 — Emir Peker — Arkadaş takip sistemi backend
+
+### Yapılan değişiklikler
+- Kullanıcı arama, takip etme ve takipten çıkma API'leri geliştirildi.
+- Herkese açık kullanıcı profilini görüntüleme endpoint'i eklendi.
+- Takipçi ve takip edilen listeleri ile takip sayıları geliştirildi.
+- JWT doğrulaması ve parametreli PostgreSQL sorguları kullanıldı.
+- Kendini takip etme, tekrar takip etme ve geçersiz kullanıcı kontrolleri eklendi.
+- Mevcut follows tablosu kullanıldı; yeni migration oluşturulmadı.
+
+### Yapılan kontroller
+- Docker üzerinde 6 otomatik API entegrasyon testi başarılı.
+- Kullanıcı arama, takip işlemleri, JWT, sayfalama ve profil sayıları doğrulandı.
+- Testler ayrı PostgreSQL veritabanında çalıştırıldı ve test veritabanı silindi.
+- Mobil uygulama entegrasyonu henüz yapılmadı.
+
+### Ekip için uygulanacak adımlar
+- Yeni Python bağımlılığı veya migration gerekmiyor.
+- Güncel backend koduyla Docker servisleri çalıştırılmalı.
+- Frontend entegrasyonu ayrı aşamada gerçekleştirilecek.
+
+
 ## 2026-11-02 — Talha
 
 ### Yapılan değişiklikler
