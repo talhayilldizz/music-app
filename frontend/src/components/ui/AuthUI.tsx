@@ -72,6 +72,8 @@ export function AuthField({
 
       <Pressable
         accessible={false}
+        focusable={false}
+        tabIndex={-1}
         disabled={inputProps.editable === false}
         onPress={() => fieldRef.current?.focus()}
         style={[ui.fieldBox, isFocused && ui.fieldBoxFocused]}

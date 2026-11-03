@@ -3,9 +3,14 @@
 Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. Yeni kayıtlar en üste, bu açıklamanın altına yazılır. Aynı gün aynı geliştiricinin değişiklikleri tek tarih/isim başlığı altında biriktirilir; her iş için yeni başlık açılmaz. Bu günlük Git commit mesajının yerine geçmez.
 
 
-## 2026-11-03 — Emir Peker — Arkadaş takip sistemi backend
+## 2026-11-03 — Emir Peker — Arkadaş takip sistemi backend ve frontend
 
 ### Yapılan değişiklikler
+- Frontend Keşfet sekmesine 2–30 karakter kullanıcı araması, 350 ms debounce, istek iptali ve eski yanıtları yok sayma, yükleme/boş/hata/tekrar deneme durumları eklendi.
+- Herkese açık profil, avatar/biyografi, gerçek takip sayıları, backend’e bağlı takip et/çık ve 20 kayıtlık limit/offset takipçi/takip edilen listeleri eklendi. Liste kullanıcılarından profil açılır; ekran yığını ve Android geri tuşu desteklenir.
+- Kendi profilindeki sahte takip sayıları GET /users/{id} ile değiştirildi ve listeler bağlandı. Auth/me, profil düzenleme, avatar ve geliştirici önizleme akışları korundu.
+- Tip güvenli follow.ts API modülü mevcut EXPO_PUBLIC_API_URL ve Bearer JWT kullanır. 401 mevcut çıkış akışına bağlandı; eşzamanlı takip istekleri kilitlenir, 409 sonrası profil yeniden okunur, belirsiz hata sonrası yeniden yükleme istenir.
+- Frontend README ve 6 mock API testi eklendi. Backend kodu, migration, bağımlılık ve ortam değişkeni değişmedi; backend/.env.example içindeki önceden mevcut değişiklik korunmuştur.
 - Kullanıcı arama, takip etme ve takipten çıkma API'leri geliştirildi.
 - Herkese açık kullanıcı profilini görüntüleme endpoint'i eklendi.
 - Takipçi ve takip edilen listeleri ile takip sayıları geliştirildi.
@@ -13,16 +18,48 @@ Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. 
 - Kendini takip etme, tekrar takip etme ve geçersiz kullanıcı kontrolleri eklendi.
 - Mevcut follows tablosu kullanıldı; yeni migration oluşturulmadı.
 
+- Arama metninde yalnız baştaki veya sondaki boşluklar değiştiğinde mevcut sonuç ve yükleme durumu korunur.
+
+- Profil ve liste ekranlarında küçük geri butonu, ortak profil kartı ve fotoğraf önizlemesi, nötr sayaçlar ve kaydetme/takip geri bildirimleri eklendi. Herkese açık profil ortak gönderi alanını kullanır. Gönderi API’si henüz yoktur.
+
+- Kaydet düğmesinin turuncu vurgusu geri getirildi. Başarı mesajları 2 saniye sonra kapanır. Ana sekmeler yatay dokunma hareketiyle değişir. Giriş ve kayıt alanlarının dış çerçevesi Tab sırasından çıkarıldı.
+
+- Profil işlem onayları alt menünün üstünde beliren iki saniyelik toast olarak gösterilir. Profil yerleşimi sabit kalır.
+
+- Profil fotoğrafı için Ekle ve Düzenle akışları ayrıldı. Değiştir ve Kaldır seçimleri Kaydet ile uygulanır.
+
+- Profil ve liste arasında geri dönüşte arama ve liste durumu korunur. Takip sayaçlarına ok eklendi. Takip hatası profili kapatmadan yeniden durum sorgulama seçeneği gösterir.
+
+- Takip listelerine mobilde aşağı çekerek, web’de düğmeyle yenileme eklendi. Başarılı yenileme sayfalamayı baştan başlatır.
+
+- Sunucunun doğruladığı takip durumu Keşfet ve takip listelerine yansıtılır. Profil düzenleme ekranından kaydedilmemiş değişikliklerle çıkarken onay gösterilir.
+
+- Kendi takip edilen listesi takip değişikliğinden sonra ilk sayfadan yeniden eşitlenir. Android sistem geri tuşu profil düzenlemedeki çıkış onayını kullanır.
+
 ### Yapılan kontroller
+- Commit öncesi son kontrolde TypeScript, lint ve 6 mock API testi yeniden geçti. Canlı mobil takip akışı ve 21’den fazla hesapla sayfalama doğrulaması sonraya bırakıldı.
+- Sayfalama ve sistem geri tuşu değişikliklerinden sonra TypeScript, lint ve 6 mock API testi geçti. Android cihaz ve canlı sayfalama senaryosu denenmedi.
+- TypeScript, lint ve 6 mock API testi geçti. Yeni arayüz davranışları cihazda veya tarayıcıda denenmedi.
+- Liste yenileme sonrası TypeScript, lint ve 6 mock API testi geçti. Mobil ve tarayıcı etkileşimi denenmedi.
+- Son takip UX düzenlemelerinde TypeScript, lint ve 6 mock API testi geçti. Kaydırma konumu tarayıcı veya cihazda denenmedi.
+- Fotoğraf seçenekleri sonrası TypeScript ve lint geçti. Canlı fotoğraf yükleme ve kaldırma denenmedi.
+- Toast değişikliği için TypeScript ve lint geçti. Tarayıcıda görsel kontrol yapılmadı.
+- Son UX düzeltmeleri için TypeScript, lint ve 6 mock takip API testi geçti. Safari klavye ve cihaz kaydırma etkileşimi denenmedi.
+- Profil UX değişikliği sonrası TypeScript, lint, 6 takip API testi ve Expo web export başarılı. Tarayıcı ve cihaz etkileşim kontrolü yapılmadı.
+- Commit öncesi tekrar kontrolünde TypeScript, lint ve 6 mock API testi geçti. Frontend web API origin’i localhost:8000 olarak doğrulandı. Docker daemon erişilemediği ve yerel API yanıt vermediği için canlı API ve tarayıcı akışı çalıştırılmadı.
 - Docker üzerinde 6 otomatik API entegrasyon testi başarılı.
 - Kullanıcı arama, takip işlemleri, JWT, sayfalama ve profil sayıları doğrulandı.
 - Testler ayrı PostgreSQL veritabanında çalıştırıldı ve test veritabanı silindi.
-- Mobil uygulama entegrasyonu henüz yapılmadı.
+- Frontend: npm run typecheck ve npm run lint başarılı; node --test tests/follow.test.cjs: 6/6 başarılı (Bearer/arama kodlama, 204 takip işlemleri, profil/sayfalama, 401/404/409, iptal ve ağ hatası).
+- git diff --check -- frontend CHANGELOG.md temiz; korunmuş backend/.env.example değişikliği bu kontrol kapsamına alınmadı.
+- Expo web export başarılı; Android JavaScript export --no-bytecode ile başarılı. Hermes bytecode/native derleme ve iOS paketleme çalıştırılmadı.
+- İlk kontrollerde eksik yerel expo-file-system kurulumu ve yeni kodda tip/lint hataları görüldü; npm ci ile kilitli kurulum yenilendi, kod hataları düzeltildi ve son kontroller geçti. İlk sandbox npm ci DNS hatası verdi; ağ erişimli tekrar kurulum başarılı oldu.
+- Gerçek backend ile frontend UI üzerinden takip senaryoları, tarayıcı görsel kontrolü ve fiziksel cihaz/emülatör etkileşim testleri çalıştırılmadı.
 
 ### Ekip için uygulanacak adımlar
 - Yeni Python bağımlılığı veya migration gerekmiyor.
 - Güncel backend koduyla Docker servisleri çalıştırılmalı.
-- Frontend entegrasyonu ayrı aşamada gerçekleştirilecek.
+- Frontend için npm ci sonrası mevcut EXPO_PUBLIC_API_URL ile Expo çalıştırılmalı; yeni kurulum ayarı yok.
 
 
 ## 2026-11-02 — Talha

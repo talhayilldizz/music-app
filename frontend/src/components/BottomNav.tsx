@@ -6,7 +6,7 @@ import { palette } from "../lib/palette";
 
 export type MainTab = "home" | "discover" | "share" | "notifications" | "profile";
 
-const tabs = [
+export const mainTabs = [
   { key: "home", label: "Ana Sayfa", icon: "home-outline", activeIcon: "home" },
   { key: "discover", label: "Keşfet", icon: "compass-outline", activeIcon: "compass" },
   { key: "share", label: "Paylaş", icon: "add", activeIcon: "add" },
@@ -18,10 +18,10 @@ export default function BottomNav({ activeTab, onSelect }: {
   activeTab: MainTab;
   onSelect: (tab: MainTab) => void;
 }) {
-  const selectedIndex = tabs.findIndex((tab) => tab.key === activeTab);
+  const selectedIndex = mainTabs.findIndex((tab) => tab.key === activeTab);
   const [position] = useState(() => new Animated.Value(selectedIndex));
   const [barWidth, setBarWidth] = useState(0);
-  const slotWidth = Math.max(0, barWidth - 12) / tabs.length;
+  const slotWidth = Math.max(0, barWidth - 12) / mainTabs.length;
 
   useEffect(() => {
     const animation = Animated.spring(position, {
@@ -49,15 +49,15 @@ export default function BottomNav({ activeTab, onSelect }: {
               {
                 transform: [{
                   translateX: position.interpolate({
-                    inputRange: [0, tabs.length - 1],
-                    outputRange: [6 + slotWidth / 2 - 14, 6 + slotWidth * (tabs.length - 0.5) - 14],
+                    inputRange: [0, mainTabs.length - 1],
+                    outputRange: [6 + slotWidth / 2 - 14, 6 + slotWidth * (mainTabs.length - 0.5) - 14],
                   }),
                 }],
               },
             ]}
           />
         )}
-        {tabs.map((tab) => (
+        {mainTabs.map((tab) => (
           <NavItem
             key={tab.key}
             tab={tab}
@@ -71,7 +71,7 @@ export default function BottomNav({ activeTab, onSelect }: {
 }
 
 function NavItem({ tab, selected, onSelect }: {
-  tab: (typeof tabs)[number];
+  tab: (typeof mainTabs)[number];
   selected: boolean;
   onSelect: (tab: MainTab) => void;
 }) {

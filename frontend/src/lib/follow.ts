@@ -1,0 +1,109 @@
+import { ApiError } from "./auth";
+
+export interface PublicUserRead {
+  id: string;
+  username: string;
+  bio: string | null;
+  profile_image_url: string | null;
+  is_following: boolean;
+}
+export interface PublicUserProfileRead extends PublicUserRead {
+  followers_count: number;
+  following_count: number;
+}
+export type FollowListKind = "followers" | "following";
+export const PAGE_SIZE = 20;
+
+async function request<T>(
+  token: string,
+  path: string,
+  method = "GET",
+  signal?: AbortSignal,
+): Promise<T> {
+  const base = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
+  if (!base)
+    throw new Error(
+      "API adresi tanımlı değil. EXPO_PUBLIC_API_URL ayarını kontrol et.",
+    );
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal?.addEventListener("abort", abort);
+  if (signal?.aborted) controller.abort();
+  const timer = setTimeout(abort, 15000);
+  try {
+    const response = await fetch(`${base}${path}`, {
+      method,
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    });
+    if (response.ok && response.status === 204) return undefined as T;
+    const data = await response.json().catch(() => null);
+    if (!response.ok)
+      throw new ApiError(
+        response.status === 401
+          ? "Oturumun sona erdi. Tekrar giriş yap."
+          : response.status === 404
+            ? "Kullanıcı bulunamadı."
+            : response.status === 429
+              ? "Çok fazla istek. Bir süre sonra tekrar dene."
+              : typeof data?.detail === "string"
+                ? data.detail
+                : "İşlem tamamlanamadı. Tekrar dene.",
+        response.status,
+      );
+    if (data === null) throw new Error("Sunucudan geçersiz yanıt alındı.");
+    return data as T;
+  } catch (error) {
+    if (signal?.aborted || error instanceof ApiError) throw error;
+    throw new Error(
+      controller.signal.aborted
+        ? "Sunucu yanıt vermedi. Tekrar dene."
+        : "Sunucuya bağlanılamadı. Bağlantını kontrol et.",
+    );
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
+  }
+}
+const userPath = (id: string) => `/users/${encodeURIComponent(id)}`;
+export const searchUsers = (
+  token: string,
+  query: string,
+  signal?: AbortSignal,
+) =>
+  request<PublicUserRead[]>(
+    token,
+    `/users/search?q=${encodeURIComponent(query)}&limit=${PAGE_SIZE}`,
+    "GET",
+    signal,
+  );
+export const getPublicProfile = (
+  token: string,
+  id: string,
+  signal?: AbortSignal,
+) => request<PublicUserProfileRead>(token, userPath(id), "GET", signal);
+export const getFollowList = (
+  token: string,
+  id: string,
+  kind: FollowListKind,
+  offset: number,
+  signal?: AbortSignal,
+) =>
+  request<PublicUserRead[]>(
+    token,
+    `${userPath(id)}/${kind}?limit=${PAGE_SIZE}&offset=${offset}`,
+    "GET",
+    signal,
+  );
+export const setFollowing = (
+  token: string,
+  id: string,
+  following: boolean,
+  signal?: AbortSignal,
+) =>
+  request<void>(
+    token,
+    `${userPath(id)}/follow`,
+    following ? "POST" : "DELETE",
+    signal,
+  );

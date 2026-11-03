@@ -1,10 +1,14 @@
-import BottomNav, { type MainTab } from "./src/components/BottomNav";
+import BottomNav, { mainTabs, type MainTab } from "./src/components/BottomNav";
+import DiscoverScreen from "./src/screens/DiscoverScreen";
+import PublicProfileScreen from "./src/screens/PublicProfileScreen";
+import FollowListScreen from "./src/screens/FollowListScreen";
+import { type FollowListKind } from "./src/lib/follow";
 import HomeScreen from "./src/screens/HomeScreen";
 import ComingSoonScreen from "./src/screens/ComingSoonScreen";
 import { palette } from "./src/lib/palette";
 
-import { useCallback, useEffect, useState } from "react";
-import { Alert, Pressable, Text, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Alert, BackHandler, Pressable, Text, View, type GestureResponderEvent } from "react-native";
 import { type AuthSession, type AuthUser } from "./src/lib/auth";
 import {
   SafeAreaProvider,
@@ -22,6 +26,7 @@ import EditProfileScreen, {
 import LoginScreen from "./src/screens/LoginScreen";
 import RegisterScreen from "./src/screens/RegisterScreen";
 
+type SocialRoute = { kind: "profile"; userId: string } | { kind: "list"; userId: string; list: FollowListKind };
 type AppScreen = "login" | "register" | "profile-preview";
 
 const initialProfile: EditProfileValues = {
@@ -32,11 +37,31 @@ const initialProfile: EditProfileValues = {
 };
 
 export default function App() {
+  const [routes, setRoutes] = useState<SocialRoute[]>([]);
+  const [socialRevision, setSocialRevision] = useState(0);
+  const route = routes[routes.length - 1];
+  const openProfile = (userId: string) => setRoutes(old => [...old, { kind: "profile", userId }]);
+  const openList = (userId: string, list: FollowListKind) => setRoutes(old => [...old, { kind: "list", userId, list }]);
+  const goBack = () => setRoutes(old => old.slice(0, -1));
+  useEffect(() => {
+    if (!routes.length) return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      setRoutes(old => old.slice(0, -1)); return true;
+    });
+    return () => subscription.remove();
+  }, [routes.length]);
   const [screen, setScreen] = useState<AppScreen>("login");
   const [profile, setProfile] =
     useState<EditProfileValues>(initialProfile);
 
   const [activeTab, setActiveTab] = useState<MainTab>("home");
+  const [followStates, setFollowStates] = useState<Record<string, boolean>>({});
+  const [profileNotice, setProfileNotice] = useState("");
+  useEffect(() => {
+    if (!profileNotice) return;
+    const timer = setTimeout(() => setProfileNotice(""), 2000);
+    return () => clearTimeout(timer);
+  }, [profileNotice]);
   const [isEditing, setIsEditing] = useState(false);
   const [session, setSession] = useState<AuthSession | null>(null);
 
@@ -62,9 +87,33 @@ export default function App() {
     username: displayedProfile.username,
     bio: displayedProfile.bio,
     avatarUrl: displayedProfile.avatarUrl,
-    followerCount: session ? 0 : 128,
-    followingCount: session ? 0 : 84,
+    followerCount: session ? null : 128,
+    followingCount: session ? null : 84,
     posts: [],
+  };
+
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const selectTab = (tab: MainTab) => {
+    setRoutes([]);
+    setActiveTab(tab);
+  };
+  const startSwipe = ({ nativeEvent }: GestureResponderEvent) => {
+    swipeStart.current = nativeEvent.touches.length === 1
+      ? { x: nativeEvent.touches[0].pageX, y: nativeEvent.touches[0].pageY }
+      : null;
+  };
+  const endSwipe = ({ nativeEvent }: GestureResponderEvent) => {
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    if (!start || nativeEvent.touches.length > 0) return;
+    const end = nativeEvent.changedTouches[0];
+    if (!end) return;
+    const dx = end.pageX - start.x;
+    const dy = end.pageY - start.y;
+    if (Math.abs(dx) < 64 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+    const index = mainTabs.findIndex(({ key }) => key === activeTab);
+    const next = mainTabs[index + (dx < 0 ? 1 : -1)];
+    if (next) selectTab(next.key);
   };
 
   const sessionToken = session?.token;
@@ -76,20 +125,25 @@ export default function App() {
     updatedProfile: EditProfileValues
   ): Promise<void> => {
     setProfile(updatedProfile);
+    setProfileNotice("Önizleme profili güncellendi.");
     setIsEditing(false);
   };
 
   const handleLogin = (authenticated: AuthSession): void => {
+    setRoutes([]);
+    setProfileNotice("");
+    setFollowStates({});
     setSession(authenticated);
     setActiveTab("home");
     setIsEditing(false);
   };
 
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
+    setRoutes([]);
     setSession(null);
     setIsEditing(false);
     setScreen("login");
-  };
+  }, []);
 
   return (
     <SafeAreaProvider>
@@ -102,36 +156,65 @@ export default function App() {
 
         {session || (screen === "profile-preview" && __DEV__) ? (
           <View style={{ flex: 1 }}>
-            {isEditing ? (
-              <EditProfileScreen
-                initialValues={displayedProfile}
-                token={session?.token}
-                onSave={handleSave}
-                onAvatarUpdated={(user) => {
-                  setSession((current) => current && current.token === session?.token ? { ...current, user } : current);
-                }}
-                onUpdated={(user) => {
-                  setSession((current) => current && current.token === session?.token ? { ...current, user } : current);
-                  setIsEditing(false);
-                }}
-                onSessionExpired={handleLogout}
-                onCancel={() => setIsEditing(false)}
-              />
-            ) : activeTab === "home" ? (
-              <HomeScreen />
-            ) : activeTab === "profile" ? (
-              <ProfileScreen
-                profile={profileData}
-                onEdit={() => setIsEditing(true)}
-                onLogout={handleLogout}
-                onProfileLoaded={handleProfileLoaded}
-                token={session?.token}
-              />
-            ) : (
-              <ComingSoonScreen title={activeTab === "discover" ? "Keşfet" : activeTab === "share" ? "Şarkı paylaş" : "Bildirimler"} />
-            )}
+            <View
+              style={{ flex: 1 }}
+              onTouchStart={!isEditing && !route ? startSwipe : undefined}
+              onTouchEnd={!isEditing && !route ? endSwipe : undefined}
+              onTouchCancel={() => { swipeStart.current = null; }}
+            >
+              {activeTab === "discover" && (
+                <View style={{ flex: 1, display: route ? "none" : "flex" }}>
+                  <DiscoverScreen followStates={followStates} token={session?.token} onOpenProfile={openProfile} onSessionExpired={handleLogout} />
+                </View>
+              )}
+              {session && routes.map((entry, index) => (
+                <View key={index} style={{ flex: 1, display: index === routes.length - 1 ? "flex" : "none" }}>
+                  {entry.kind === "profile" ? (
+                    <PublicProfileScreen token={session.token} userId={entry.userId} currentUserId={session.user.id} onBack={goBack} onList={openList} onChanged={(updated) => {
+                      setFollowStates(old => ({ ...old, [updated.id]: updated.is_following }));
+                      setSocialRevision(v => v + 1);
+                    }} onSessionExpired={handleLogout} />
+                  ) : (
+                    <FollowListScreen revision={entry.userId === session.user.id && entry.list === "following" ? socialRevision : 0} followStates={followStates} ownFollowing={entry.userId === session.user.id && entry.list === "following"} token={session.token} userId={entry.userId} kind={entry.list} onBack={goBack} onOpenProfile={openProfile} onSessionExpired={handleLogout} />
+                  )}
+                </View>
+              ))}
+              {route ? null : isEditing ? (
+                <EditProfileScreen
+                  initialValues={displayedProfile}
+                  token={session?.token}
+                  onSave={handleSave}
+                  onAvatarUpdated={(user) => {
+                    setSession((current) => current && current.token === session?.token ? { ...current, user } : current);
+                  }}
+                  onUpdated={(user) => {
+                    setSession((current) => current && current.token === session?.token ? { ...current, user } : current);
+                    setProfileNotice("Profilin güncellendi.");
+                    setIsEditing(false);
+                  }}
+                  onSessionExpired={handleLogout}
+                  onCancel={() => setIsEditing(false)}
+                />
+              ) : activeTab === "home" ? (
+                <HomeScreen />
+              ) : activeTab === "profile" ? (
+                <ProfileScreen
+                  profile={profileData}
+                  notice={profileNotice}
+                  onEdit={() => { setProfileNotice(""); setIsEditing(true); }}
+                  onLogout={handleLogout}
+                  onProfileLoaded={handleProfileLoaded}
+                  token={session?.token}
+                  userId={session?.user.id}
+                  socialRevision={socialRevision}
+                  onList={openList}
+                />
+              ) : activeTab === "discover" ? null : (
+                <ComingSoonScreen title={activeTab === "share" ? "Şarkı paylaş" : "Bildirimler"} />
+              )}
+            </View>
             {!isEditing && (
-              <BottomNav activeTab={activeTab} onSelect={setActiveTab} />
+              <BottomNav activeTab={activeTab} onSelect={selectTab} />
             )}
             {!session && !isEditing && (
               <Pressable onPress={handleLogout} accessibilityRole="button" style={{ alignItems: "center", padding: 8 }}>
