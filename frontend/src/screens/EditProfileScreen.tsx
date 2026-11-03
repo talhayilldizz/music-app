@@ -1,15 +1,18 @@
+import { BackButton } from "../components/SocialUI";
 import { File } from "expo-file-system";
 import { fetch as expoFetch } from "expo/fetch";
 import { ApiError, type AuthUser } from "../lib/auth";
 import { palette } from "../lib/palette";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as ImagePicker from "expo-image-picker";
 import {
   ActivityIndicator,
+  BackHandler,
   Alert,
   Image,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -52,6 +55,9 @@ export default function EditProfileScreen({
     initialValues.avatarUrl
   );
 
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [photoOptions, setPhotoOptions] = useState(false);
+  const [removePhoto, setRemovePhoto] = useState(false);
   const [selectedPhoto, setSelectedPhoto] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const savingRef = useRef(false);
@@ -59,10 +65,27 @@ export default function EditProfileScreen({
   const [isSaving, setIsSaving] = useState(false);
   const [isPickingImage, setIsPickingImage] = useState(false);
 
+  const requestCancel = useCallback(() => {
+    if (isSaving || isPickingImage) return;
+    const dirty = username !== initialValues.username || email !== initialValues.email
+      || bio !== initialValues.bio || !!selectedPhoto || removePhoto;
+    if (dirty) setConfirmDiscard(true);
+    else onCancel();
+  }, [isSaving, isPickingImage, username, email, bio, selectedPhoto, removePhoto, initialValues, onCancel]);
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      requestCancel();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [requestCancel]);
+
   // Telefonda fotoğraf arşivini açar.
   const pickImage = async () => {
     if (isSaving || isPickingImage) return;
 
+    setPhotoOptions(false);
     setIsPickingImage(true);
 
     try {
@@ -79,6 +102,7 @@ export default function EditProfileScreen({
           Alert.alert("Fotoğraf çok büyük", "En fazla 5 MB boyutunda bir fotoğraf seç.");
           return;
         }
+        setRemovePhoto(false);
         setSelectedPhoto(photo);
         setAvatarUrl(photo.uri);
       }
@@ -127,6 +151,7 @@ export default function EditProfileScreen({
       return;
     }
 
+    setPhotoOptions(false);
     savingRef.current = true;
     setIsSaving(true);
     let photoSaved = false;
@@ -165,6 +190,7 @@ export default function EditProfileScreen({
           username: values.username,
           email: values.email,
           bio: values.bio,
+          ...(removePhoto ? { profile_image_url: null } : {}),
         }, token);
         onUpdated?.(user);
       } else {
@@ -195,7 +221,10 @@ export default function EditProfileScreen({
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.content}
       >
-        <Text style={styles.heading}>Profili Düzenle</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <BackButton onPress={requestCancel} disabled={isSaving || isPickingImage} />
+          <Text accessibilityRole="header" style={[styles.heading, { flex: 1, marginBottom: 0 }]}>Profili Düzenle</Text>
+        </View>
 
         {/* Profil fotoğrafı */}
         <View style={styles.avatarSection}>
@@ -215,21 +244,36 @@ export default function EditProfileScreen({
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Profil fotoğrafını değiştir"
+            accessibilityState={{ expanded: avatarUrl ? photoOptions : undefined }}
             disabled={isSaving || isPickingImage}
-            onPress={pickImage}
+            onPress={() => avatarUrl ? setPhotoOptions(!photoOptions) : void pickImage()}
             style={styles.photoPressable}
           >
             {isPickingImage ? (
               <ActivityIndicator color={palette.lilac} />
             ) : (
               <Text style={styles.photoButton}>
-                Profil Fotoğrafını Değiştir
+                {avatarUrl ? "Fotoğrafı düzenle" : "Fotoğraf ekle"}
               </Text>
             )}
           </Pressable>
+          {photoOptions && avatarUrl && (
+            <View style={styles.photoOptions}>
+              <Pressable accessibilityRole="button" onPress={pickImage} style={styles.photoOption}>
+                <Text style={styles.photoButton}>Değiştir</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" style={styles.photoOption} onPress={() => {
+                setSelectedPhoto(null);
+                setRemovePhoto(!!initialValues.avatarUrl);
+                setAvatarUrl(null);
+                setPhotoOptions(false);
+              }}>
+                <Text style={[styles.photoButton, { color: palette.error }]}>Kaldır</Text>
+              </Pressable>
+            </View>
+          )}
           <Text style={styles.photoHint}>
-            {selectedPhoto ? "Yeni fotoğrafı yüklemek için değişiklikleri kaydet." : "JPEG, PNG veya WebP · En fazla 5 MB"}
+            {removePhoto ? "Kaydettiğinde profil fotoğrafın kaldırılacak." : selectedPhoto ? "Yeni fotoğrafı yüklemek için değişiklikleri kaydet." : "JPEG, PNG veya WebP · En fazla 5 MB"}
           </Text>
         </View>
 
@@ -310,18 +354,35 @@ export default function EditProfileScreen({
         <Pressable
           style={styles.cancelButton}
           disabled={isSaving || isPickingImage}
-          onPress={onCancel}
+          onPress={requestCancel}
           accessibilityRole="button"
           accessibilityLabel="Düzenlemeyi iptal et"
         >
           <Text style={styles.cancelText}>İptal</Text>
         </Pressable>
       </ScrollView>
+      <Modal transparent visible={confirmDiscard} animationType="fade" onRequestClose={() => setConfirmDiscard(false)}>
+        <View style={styles.confirmBackdrop}>
+          <View accessibilityViewIsModal style={styles.confirmCard}>
+            <Text accessibilityRole="header" style={styles.label}>Kaydedilmemiş değişiklikler</Text>
+            <Text style={styles.photoHint}>Çıkarsan bu değişiklikler kaybolacak.</Text>
+            <Pressable accessibilityRole="button" style={styles.saveButton} onPress={() => setConfirmDiscard(false)}>
+              <Text style={styles.buttonText}>Düzenlemeye devam et</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" style={styles.cancelButton} onPress={onCancel}>
+              <Text style={{ color: palette.error }}>Değişiklikleri at</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  confirmBackdrop: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20, backgroundColor: "rgba(0,0,0,0.6)" },
+  confirmCard: { width: "100%", maxWidth: 360, padding: 20, gap: 12, borderRadius: 18, backgroundColor: palette.surface },
+
   photoHint: { color: palette.subtle, fontSize: 12, textAlign: "center", marginTop: 8, lineHeight: 18 },
   savingContent: { flexDirection: "row", alignItems: "center", gap: 10 },
   container: {
@@ -354,14 +415,22 @@ const styles = StyleSheet.create({
     width: 100,
     height: 100,
     borderRadius: 50,
-    backgroundColor: palette.lilac,
+    backgroundColor: palette.surfaceAccent,
     justifyContent: "center",
     alignItems: "center",
   },
   avatarLetter: {
-    color: palette.charcoal,
+    color: palette.mint,
     fontSize: 40,
     fontWeight: "700",
+  },
+  photoOptions: { flexDirection: "row", gap: 8 },
+  photoOption: {
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: palette.surface,
   },
   photoPressable: {
     marginTop: 14,
@@ -402,7 +471,7 @@ const styles = StyleSheet.create({
     marginBottom: 28,
   },
   saveButton: {
-    backgroundColor: palette.lilac,
+    backgroundColor: palette.accent,
     borderRadius: 12,
     paddingVertical: 16,
     alignItems: "center",

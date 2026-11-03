@@ -1,3 +1,5 @@
+import { getPublicProfile, type FollowListKind, type PublicUserProfileRead } from "../lib/follow";
+import { BackButton, SocialStatus, SuccessNotice } from "../components/SocialUI";
 import BrandLogo from "../components/BrandLogo";
 import { ApiError, type AuthUser } from "../lib/auth";
 import { palette } from "../lib/palette";
@@ -30,17 +32,24 @@ export interface ProfileData {
   username: string;
   bio: string | null;
   avatarUrl: string | null;
-  followerCount: number;
-  followingCount: number;
+  followerCount: number | null;
+  followingCount: number | null;
   posts: ProfilePost[];
 }
 
 interface ProfileScreenProps {
   profile: ProfileData;
-  onEdit: () => void;
+  onEdit?: () => void;
+  onBack?: () => void;
+  action?: React.ReactNode;
+  notice?: string;
+  listsDisabled?: boolean;
   onLogout?: () => void;
   onProfileLoaded?: (user: AuthUser) => void;
   token?: string;
+  userId?: string;
+  socialRevision?: number;
+  onList?: (id: string, kind: FollowListKind) => void;
 }
 
 type ProfileTab = "posts" | "series" | "likes";
@@ -69,11 +78,27 @@ const DEMO_BADGES = [
 
 export default function ProfileScreen({
   profile,
-  onEdit,
+  onEdit, onBack, action, notice, listsDisabled,
   onLogout,
   onProfileLoaded,
-  token,
+  token, userId, socialRevision, onList,
 }: ProfileScreenProps) {
+  const isPublic = !!onBack;
+  const [counts, setCounts] = useState<PublicUserProfileRead | null>(null);
+  const [countsError, setCountsError] = useState("");
+  const [countsAttempt, setCountsAttempt] = useState(0);
+  useEffect(() => {
+    if (!token || !userId) return;
+    const controller = new AbortController();
+    getPublicProfile(token, userId, controller.signal).then(data => {
+      if (!controller.signal.aborted) { setCounts(data); setCountsError(""); }
+    }).catch(error => {
+      if (controller.signal.aborted) return;
+      if (error instanceof ApiError && error.status === 401) onLogout?.();
+      else setCountsError(error instanceof Error ? error.message : "Takip sayıları yüklenemedi.");
+    });
+    return () => controller.abort();
+  }, [token, userId, socialRevision, countsAttempt, onLogout]);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<ProfileTab>("posts");
@@ -83,11 +108,11 @@ export default function ProfileScreen({
     let active = true;
     request<AuthUser>("/auth/me", "GET", undefined, token)
       .then((user) => { if (active) onProfileLoaded(user); })
-      .catch(() => {
-        // Bağlantı hatasında oturumdaki mevcut profil görünmeye devam eder.
+      .catch((error) => {
+        if (active && error instanceof ApiError && error.status === 401) onLogout?.();
       });
     return () => { active = false; };
-  }, [token, onProfileLoaded]);
+  }, [token, onProfileLoaded, onLogout]);
 
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -129,13 +154,13 @@ export default function ProfileScreen({
       >
         {/* UST BASLIK */}
         <View style={styles.header}>
-          <View style={styles.brand}>
-            <BrandLogo compact />
-          </View>
+          {onBack ? <BackButton onPress={onBack} /> : (
+            <View style={styles.brand}><BrandLogo compact /></View>
+          )}
 
           <View style={styles.headerTag}>
             <Text style={styles.headerTagText}>
-              PROFİLİM
+              {isPublic ? "PROFİL" : "PROFİLİM"}
             </Text>
           </View>
         </View>
@@ -210,29 +235,29 @@ export default function ProfileScreen({
 
             {/* ISTATISTIKLER */}
             <View style={styles.stats}>
-              <View style={styles.statItem}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Takipçileri aç" disabled={!userId || listsDisabled} onPress={() => userId && onList?.(userId, "followers")} style={({ pressed }) => [styles.statItem, pressed && { opacity: 0.65 }]}>
                 <Text style={styles.statNumber}>
-                  {profile.followerCount}
+                  {counts?.followers_count ?? profile.followerCount ?? "—"}
                 </Text>
-                <Text style={styles.statLabel}>Takipçi</Text>
-              </View>
+                <Text style={styles.statLabel}>Takipçi{userId ? " ›" : ""}</Text>
+              </Pressable>
 
               <View style={styles.statSeparator} />
 
-              <View style={styles.statItem}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Takip edilenleri aç" disabled={!userId || listsDisabled} onPress={() => userId && onList?.(userId, "following")} style={({ pressed }) => [styles.statItem, pressed && { opacity: 0.65 }]}>
                 <Text style={styles.statNumber}>
-                  {profile.followingCount}
+                  {counts?.following_count ?? profile.followingCount ?? "—"}
                 </Text>
                 <Text style={styles.statLabel}>
-                  Takip Edilen
+                  Takip Edilen{userId ? " ›" : ""}
                 </Text>
-              </View>
+              </Pressable>
 
               <View style={styles.statSeparator} />
 
               <View style={styles.statItem}>
                 <Text style={styles.statNumber}>
-                  {profile.posts.length}
+                  {isPublic ? "—" : profile.posts.length}
                 </Text>
                 <Text style={styles.statLabel}>
                   Paylaşım
@@ -240,8 +265,10 @@ export default function ProfileScreen({
               </View>
             </View>
 
+            {!!countsError && <SocialStatus error={countsError} retry={() => setCountsAttempt(v => v + 1)} />}
             {/* PROFIL ISLEMLERI */}
-            <View style={styles.actionRow}>
+            {(onEdit || action) && <View style={styles.actionRow}>
+              {action || (
               <Pressable
                 style={styles.editButton}
                 onPress={onEdit}
@@ -251,11 +278,12 @@ export default function ProfileScreen({
                 <Ionicons name="create-outline" size={18} color={palette.charcoal} />
                 <Text style={styles.editButtonText}>Profili düzenle</Text>
               </Pressable>
-
-            </View>
+              )}
+            </View>}
           </View>
         </View>
 
+        {!isPublic && <>
         <View style={styles.spotifyCard}>
           <View style={styles.spotifyIcon}>
             <Ionicons name="musical-notes" size={28} color={palette.mint} />
@@ -334,9 +362,11 @@ export default function ProfileScreen({
           ))}
         </View>
 
+        </>}
+
         {/* GONDERI SEKMELERI */}
         <View style={styles.tabs}>
-          {TABS.map((tab) => {
+          {(isPublic ? TABS.slice(0, 1) : TABS).map((tab) => {
             const selected = activeTab === tab.key;
 
             return (
@@ -372,11 +402,11 @@ export default function ProfileScreen({
               </View>
 
               <Text style={styles.emptyTitle}>
-                Henüz gönderin yok
+                {isPublic ? "Gönderiler henüz kullanılamıyor" : "Henüz gönderin yok"}
               </Text>
 
               <Text style={styles.emptyDescription}>
-                Paylaştığın şarkılar burada görünecek.
+                {isPublic ? "Paylaşımlar açıldığında burada görünecek." : "Paylaştığın şarkılar burada görünecek."}
               </Text>
             </View>
           ) : (
@@ -469,6 +499,7 @@ export default function ProfileScreen({
           </View>
         )}
       </ScrollView>
+      {!!notice && <SuccessNotice message={notice} />}
 
       {/* MINIMAL PROFIL FOTOGRAFI ONIZLEMESI */}
       <Modal
@@ -648,12 +679,12 @@ const styles = StyleSheet.create({
     borderRadius: 44,
     borderWidth: 5,
     borderColor: palette.surface,
-    backgroundColor: palette.lilac,
+    backgroundColor: palette.surfaceAccent,
     alignItems: "center",
     justifyContent: "center",
   },
   avatarLetter: {
-    color: palette.charcoal,
+    color: palette.mint,
     fontSize: 32,
     fontWeight: "700",
   },
@@ -926,12 +957,12 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
   },
   previewPlaceholder: {
-    backgroundColor: palette.lilac,
+    backgroundColor: palette.surfaceAccent,
     justifyContent: "center",
     alignItems: "center",
   },
   previewLetter: {
-    color: palette.charcoal,
+    color: palette.mint,
     fontSize: 100,
     fontWeight: "700",
   },
