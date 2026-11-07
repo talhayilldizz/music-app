@@ -1,3 +1,4 @@
+import ProfilePosts from "../components/posts/ProfilePosts";
 import { getPublicProfile, type FollowListKind, type PublicUserProfileRead } from "../lib/follow";
 import { BackButton, SocialStatus, SuccessNotice } from "../components/SocialUI";
 import BrandLogo from "../components/BrandLogo";
@@ -49,6 +50,9 @@ interface ProfileScreenProps {
   onLogout?: () => void;
   onProfileLoaded?: (user: AuthUser) => void;
   token?: string;
+  postsToken?: string;
+  postsRevision?: number;
+  onPostsSessionExpired?: () => void;
   userId?: string;
   socialRevision?: number;
   onList?: (id: string, kind: FollowListKind) => void;
@@ -84,9 +88,11 @@ export default function ProfileScreen({
   onEdit, onBack, action, notice, listsDisabled,
   onLogout,
   onProfileLoaded,
+  postsToken, postsRevision = 0, onPostsSessionExpired,
   token, userId, socialRevision, onList,
   publicSpotify,
 }: ProfileScreenProps) {
+  const [postTotal, setPostTotal] = useState<number | null>(null);
   const isPublic = !!onBack;
   const [counts, setCounts] = useState<PublicUserProfileRead | null>(null);
   const [countsError, setCountsError] = useState("");
@@ -261,7 +267,7 @@ export default function ProfileScreen({
 
               <View style={styles.statItem}>
                 <Text style={styles.statNumber}>
-                  {isPublic ? "—" : profile.posts.length}
+                  {postTotal ?? ((token || postsToken) ? "—" : profile.posts.length)}
                 </Text>
                 <Text style={styles.statLabel}>
                   Paylaşım
@@ -386,8 +392,10 @@ export default function ProfileScreen({
         </View>
 
         {/* GONDERILER */}
-        {activeTab === "posts" &&
-          (profile.posts.length === 0 ? (
+        {activeTab === "posts" && ((token || postsToken) && userId ? (
+          <ProfilePosts token={(token || postsToken)!} userId={userId} own={!isPublic} revision={postsRevision}
+            onSessionExpired={(onLogout || onPostsSessionExpired)!} onTotal={setPostTotal} />
+        ) : (profile.posts.length === 0 ? (
             <View style={styles.emptyState}>
               <View style={styles.emptyIconCircle}>
                 <Text style={styles.emptyIcon}>♫</Text>
@@ -430,7 +438,7 @@ export default function ProfileScreen({
                 </View>
               ))}
             </View>
-          ))}
+          )))}
 
         {/* SERILER */}
         {activeTab === "series" && (

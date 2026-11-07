@@ -17,6 +17,7 @@ import {
 
 export default function PublicProfileScreen({
   token,
+  postsRevision,
   userId,
   currentUserId,
   onBack,
@@ -25,6 +26,7 @@ export default function PublicProfileScreen({
   onSessionExpired,
 }: {
   token: string;
+  postsRevision: number;
   userId: string;
   currentUserId: string;
   onBack: () => void;
@@ -122,6 +124,9 @@ export default function PublicProfileScreen({
         posts: [],
       }}
       userId={userId}
+      postsToken={token}
+      postsRevision={postsRevision}
+      onPostsSessionExpired={onSessionExpired}
       publicSpotify={profile}
       onBack={onBack}
       onList={onList}
