@@ -7,6 +7,7 @@ src/
   components/
     ui/            # Ortak butonlar, form alanları ve auth yerleşimi
     spotify/       # Spotify bağlantı kartı
+    posts/         # Şarkı ve gönderi kartları
   hooks/           # Spotify bağlantı durumu ve tarayıcıdan dönüş akışı
   lib/             # Renk paletleri, oturum tipleri, takip ve Spotify API modülleri
   screens/         # Auth, profil, keşfet ve takip listesi ekranları
@@ -27,6 +28,7 @@ npm run lint
 npm run typecheck
 node --test tests/follow.test.cjs
 node --test tests/spotify.test.cjs
+node --test tests/posts.test.cjs
 ```
 
 Standart Android emülatör adresi `http://10.0.2.2:8000` değeridir. Yerel `.env` içinde `http://127.0.0.1:8000` kullanılıyorsa önce `adb reverse tcp:8000 tcp:8000` çalıştırılır; cihaz yeniden bağlandığında tekrarlamak gerekebilir.
@@ -65,3 +67,10 @@ Backend Spotify ayarları ve migration'ı hazır olmalıdır. `SPOTIFY_REDIRECT_
 Manuel kontrol: giriş yap → Profil → Spotify Bağla → Spotify iznini onayla → uygulamaya dön → “Bağlı” durumunu doğrula → bağlantıyı kaldırmayı onayla → bağlı olmadığını doğrula. İzni reddetme, popup engeli ve ağ hatası da ayrıca denenmelidir. API mock testleri canlı OAuth ve cihaz etkileşimini doğrulamaz.
 
 Diğer kullanıcıların profilinde Spotify bağlantı durumu ve geçerli bir profil adresi varsa “Spotify’da aç” düğmesi gösterilir. Düğme Spotify profilini sistemin URL yönlendirmesiyle açar; mobil işletim sistemi ayarına göre Spotify uygulaması veya tarayıcı kullanılabilir. Bağlantı kurulmamışsa “Bağlı değil” görünür. Eski hesaplarda profil adresi eksikse hesap sahibi kendi kartındaki “Profil bağlantısını güncelle” düğmesiyle tekrar izin verebilir. Durum kontrolü bu güncelleme sırasında eski bağlantıyı başarı saymaz; profil adresi gelene veya istek süresi dolana kadar bekler.
+
+
+## Şarkı paylaşma
+
+`ShareScreen` Paylaş sekmesinden açılır. `lib/posts.ts` JWT ile backend’e bağlanır, Spotify client secret veya Spotify token’ı taşımaz. Arama 350 ms bekler, önceki istekleri iptal eder ve 10 sonuçluk sayfalar yükler. Seçilen şarkıya 500 karaktere kadar açıklama eklenebilir. Ağ hatasından sonra aynı gönderi aynı işlem kimliğiyle tekrar gönderilir. Gönderi isteklerinin 35 saniye zaman aşımı vardır. Başarıda Paylaş sekmesinde gönderi özeti gösterilir. Profilimde gör ile profile gidilebilir veya Yeni şarkı paylaş ile devam edilebilir. Profil gönderileri yenilenir.
+
+`ProfilePosts` hem kendi hem herkese açık profilde 20’şer kayıt yükler. Yalnız kendi profilinde silme onayı bulunur. Silme veya yenilemeden sonra sayfalama ilk sayfaya döner. Spotify kapak görselleri kırpılmadan gösterilir ve Spotify’da aç bağlantısı kaynak belirtimiyle birlikte sunulur. Mevcut `EXPO_PUBLIC_API_URL` kullanılır. Yeni paket kurulumu veya ortam değişkeni gerekmez.

@@ -1,3 +1,4 @@
+import ShareScreen from "./src/screens/ShareScreen";
 import BottomNav, { mainTabs, type MainTab } from "./src/components/BottomNav";
 import DiscoverScreen from "./src/screens/DiscoverScreen";
 import PublicProfileScreen from "./src/screens/PublicProfileScreen";
@@ -38,6 +39,7 @@ const initialProfile: EditProfileValues = {
 
 export default function App() {
   const [routes, setRoutes] = useState<SocialRoute[]>([]);
+  const [postsRevision, setPostsRevision] = useState(0);
   const [socialRevision, setSocialRevision] = useState(0);
   const route = routes[routes.length - 1];
   const openProfile = (userId: string) => setRoutes(old => [...old, { kind: "profile", userId }]);
@@ -162,6 +164,13 @@ export default function App() {
               onTouchEnd={!isEditing && !route ? endSwipe : undefined}
               onTouchCancel={() => { swipeStart.current = null; }}
             >
+              {session && (
+                <View style={{ flex: 1, display: activeTab === "share" && !route && !isEditing ? "flex" : "none" }}>
+                  <ShareScreen key={session.token} token={session.token} onSessionExpired={handleLogout}
+                    onPublished={() => setPostsRevision(value => value + 1)}
+                    onOpenProfile={() => selectTab("profile")} />
+                </View>
+              )}
               {activeTab === "discover" && (
                 <View style={{ flex: 1, display: route ? "none" : "flex" }}>
                   <DiscoverScreen followStates={followStates} token={session?.token} onOpenProfile={openProfile} onSessionExpired={handleLogout} />
@@ -170,7 +179,7 @@ export default function App() {
               {session && routes.map((entry, index) => (
                 <View key={index} style={{ flex: 1, display: index === routes.length - 1 ? "flex" : "none" }}>
                   {entry.kind === "profile" ? (
-                    <PublicProfileScreen token={session.token} userId={entry.userId} currentUserId={session.user.id} onBack={goBack} onList={openList} onChanged={(updated) => {
+                    <PublicProfileScreen postsRevision={postsRevision} token={session.token} userId={entry.userId} currentUserId={session.user.id} onBack={goBack} onList={openList} onChanged={(updated) => {
                       setFollowStates(old => ({ ...old, [updated.id]: updated.is_following }));
                       setSocialRevision(v => v + 1);
                     }} onSessionExpired={handleLogout} />
@@ -200,6 +209,7 @@ export default function App() {
               ) : activeTab === "profile" ? (
                 <ProfileScreen
                   profile={profileData}
+                  postsRevision={postsRevision}
                   notice={profileNotice}
                   onEdit={() => { setProfileNotice(""); setIsEditing(true); }}
                   onLogout={handleLogout}
@@ -209,7 +219,7 @@ export default function App() {
                   socialRevision={socialRevision}
                   onList={openList}
                 />
-              ) : activeTab === "discover" ? null : (
+              ) : activeTab === "discover" || (activeTab === "share" && session) ? null : (
                 <ComingSoonScreen title={activeTab === "share" ? "Şarkı paylaş" : "Bildirimler"} />
               )}
             </View>

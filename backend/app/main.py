@@ -1,3 +1,4 @@
+from app.routers.post_router import router as post_router
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -12,6 +13,7 @@ from app.core.config import settings
 
 app = FastAPI(title="Music App API")
 
+app.include_router(post_router)
 app.include_router(auth_router)
 app.include_router(user_router)
 app.include_router(follow_router)
@@ -45,7 +47,7 @@ async def security_headers(request: Request, call_next):
         return JSONResponse(status_code=400, content={"detail": "HTTPS bağlantısı gereklidir."}, headers={"Cache-Control": "no-store"})
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
-    if request.url.path.startswith(("/auth", "/spotify")):
+    if request.url.path.startswith(("/auth", "/spotify", "/posts")) or request.url.path.endswith("/posts"):
         response.headers["Cache-Control"] = "no-store"
         response.headers["Pragma"] = "no-cache"
     if settings.REQUIRE_HTTPS:

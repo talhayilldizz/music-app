@@ -3,6 +3,32 @@
 Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. Yeni kayıtlar en üste, bu açıklamanın altına yazılır. Aynı gün aynı geliştiricinin değişiklikleri tek tarih/isim başlığı altında biriktirilir; her iş için yeni başlık açılmaz. Bu günlük Git commit mesajının yerine geçmez.
 
 
+## 2026-11-07 — Emir Peker — Spotify şarkı arama ve müzik gönderileri
+
+### Yapılan değişiklikler
+- Talha’nın güncel Spotify hesap bağlantısı üzerine JWT korumalı şarkı arama, gönderi oluşturma, profil gönderilerini listeleme ve yalnız sahibinin gönderisini silmesi geliştirildi.
+- Backend mevcut Spotify uygulama kimlik bilgileriyle Client Credentials kullanır. Arama TR pazarı, 2–100 karakter ve 10 sonuçluk sayfalar kullanır. Spotify token yenileme, 404/429/5xx, ağ ve geçersiz yanıt durumları işlendi.
+- Şarkı bilgileri backend’de Spotify’dan doğrulanır. Mevcut `tracks`, `artists`, `track_artists` ve `posts` tabloları transaction içinde kullanılır; benzersiz Spotify kimlikleri tekrar kayıt oluşmasını engeller.
+- İstemci işlem UUID’siyle aynı içerikte tekrar deneme ve eşzamanlı istekler aynı gönderiyi döndürür. Aynı kimlikle farklı içerik 409 alır. Açıklama isteğe bağlı ve en fazla 500 karakterdir.
+- Paylaş sekmesine 350 ms debounce, iptal/eski yanıt koruması, sayfalama, seçim, açıklama, işlem kilidi ve tekrar deneme eklendi. Başarı görünümünde gönderi özeti, Profilimde gör ve Yeni şarkı paylaş seçenekleri bulunur. Şarkıyı değiştir düğmesinin dokunma alanı kendi genişliğiyle sınırlandı.
+- Kendi ve herkese açık profilde 20’şer gönderi yüklenir. Kartlarda kapak, şarkı, sanatçı, albüm, açıklama, kullanıcı, zaman ve Spotify kaynak/açma bağlantısı gösterilir. Silme onayı ve sahiplik kontrolü eklendi. Silinen gönderinin yorum ve beğenileri de kaldırılır.
+- README’ler API sözleşmesi, kurulum ve test adımlarıyla güncellendi. Yeni bağımlılık, ortam değişkeni veya migration eklenmedi. Mevcut `backend/.env.example` yerel değişikliği paylaşım dışında tutuldu.
+
+### Yapılan kontroller
+- TypeScript, ESLint ve `node --test tests/*.test.cjs` 20/20 başarılı (5 yeni gönderi API testi).
+- Docker’da ayrı geçici PostgreSQL DB’leriyle 6 gönderi entegrasyon testi, 8 takip/Spotify profil entegrasyon testi ve 11 auth güvenlik testi başarılı. Spotify katalog testleri 5/5, mevcut profil URL testleri 3/3 başarılı. Test DB’leri temizlendi. Otomatik testlerin Spotify yanıtları mock edildi.
+- Tarayıcı otomasyonunda geçici PostgreSQL/JWT backend’i ve kontrollü Spotify katalog verisiyle giriş, arama, ikinci sayfadan seçim, açıklamalı paylaşım, profilde görünme ve silme onayından vazgeçme doğrulandı.
+- Yerel mevcut Spotify migration’ları `c7e2a1049b63` head’ine uygulandı. `alembic check`, HTTP 200 sağlık kontrolü, JWT olmadan 401 ve profil DB sorgusu başarılı oldu.
+- Gerçek Spotify kimlik bilgileri tanımlanıp backend yeniden oluşturulduktan sonra canlı katalog araması başarılı oldu. Emir, gerçek Spotify hesabının bağlandığını ve gerçek şarkılarla açıklamalı/açıklamasız paylaşımı ekran görüntüleriyle doğruladı. Son başarı akışı, silme, diğer hesaptan görünüm ve mobil kabul kontrollerini tamamladığını bildirdi; cihaz/ortam ayrıntıları ayrıca kaydedilmedi.
+- Expo web ve Android JavaScript export (`--no-bytecode`) başarılı. iOS ve Hermes/native derleme çalıştırılmadı.
+- Test çıktılarında FastAPI/TestClient httpx deprecation ve Psycopg ResourceWarning uyarıları görüldü; testler başarılı tamamlandı.
+
+### Ekip için uygulanacak adımlar
+- Yerel backend `.env` içinde mevcut `SPOTIFY_CLIENT_ID` ve `SPOTIFY_CLIENT_SECRET` değerlerini tanımlayın. OAuth için Redirect URI ve token şifreleme anahtarını Talha’nın aşağıdaki kurulum adımlarına göre ayarlayın. Gerçek anahtarları Git’e veya frontend’e eklemeyin.
+- `docker compose up --build -d backend`, `docker compose exec backend alembic upgrade head` ve `docker compose exec backend alembic check` çalıştırın. Mevcut head `c7e2a1049b63`; bu özellik ek migration gerektirmez.
+- Mevcut `EXPO_PUBLIC_API_URL` ile Expo’yu çalıştırın. Telefon üzerinden OAuth için telefondan erişilebilir HTTPS callback adresi kullanın.
+
+
 ## 2026-11-07 — Talha — Spotify hesap bağlama
 
 ### Yapılan değişiklikler
@@ -162,7 +188,7 @@ docker compose exec backend alembic check
 - Emülatör veya tarayıcıda görsel kontrol yapılmadı.
 - Yeni bağımlılık, migration veya ortam değişkeni gerekmiyor.
 
-## 2026-11-01 — Codex
+## 2026-11-01 — Emir Peker
 
 ### Yapılan değişiklikler
 

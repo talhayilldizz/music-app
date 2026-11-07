@@ -65,7 +65,7 @@ Copy-Item frontend/.env.example frontend/.env
 EXPO_PUBLIC_API_URL=http://10.0.2.2:8000
 ```
 
-Bu değişken ileride API isteklerinde kullanılmak üzere hazırlanmıştır. `EXPO_PUBLIC_` değerleri uygulamaya gömülür; parola, Spotify client secret veya özel token yazmayın. Spotify entegrasyonu henüz uygulanmadığı için ilk kurulumda Spotify anahtarı gerekmez.
+Bu değişken ileride API isteklerinde kullanılmak üzere hazırlanmıştır. `EXPO_PUBLIC_` değerleri uygulamaya gömülür; parola, Spotify client secret veya özel token yazmayın. Şarkı arama ve paylaşma için backend’de Spotify uygulama kimlik bilgileri gerekir.
 
 ## 3. Backend ve PostgreSQL
 
@@ -318,3 +318,37 @@ Auth yanıtları `no-store` ile döner; doğrulama hataları ham parola girdisin
 ### Auth testleri
 
 Testler `backend/tests/test_auth_security.py` dosyasındadır. `requirements-dev.txt` bağımlılıklarını yüklemiş backend ortamında `python tests/test_auth_security.py` çalıştırılır. Test DB rolü CREATEDB yetkisi gerektirir. Script benzersiz isimli ayrı test DB'si oluşturur, mevcut migration'ları orada uygular, test sonunda yalnız bu DB'yi siler. Gerçek uygulama verileri üzerinde test kayıtları oluşturmaz.
+
+
+## Spotify şarkı arama ve müzik gönderileri
+
+JWT ile giriş yapan kullanıcı Paylaş sekmesinde Spotify kataloğunu arar, bir şarkı seçer ve en fazla 500 karakterlik isteğe bağlı açıklamayla paylaşır. Arama 2–100 karakter, 350 ms debounce ve 10 sonuçluk sayfalar kullanır. Profilde kapak, şarkı, sanatçı, albüm, açıklama ve paylaşım zamanı gösterilir. Gönderi sahibi onay vererek kendi gönderisini silebilir. Silme işlemi gönderiye ait yorum ve beğenileri de kaldırır.
+
+Backend API sözleşmesi
+
+| Endpoint | İşlem |
+| --- | --- |
+| `GET /spotify/tracks/search?q=...&limit=10&offset=0` | `{items, next_offset}` ile katalog araması |
+| `POST /posts` | `{request_id, spotify_track_id, caption}` ile paylaşım |
+| `GET /users/{user_id}/posts?limit=20&offset=0` | `{items, total, next_offset}` ile profil gönderileri |
+| `DELETE /posts/{post_id}` | Sahibi için silme, 204; başkası için 403 |
+
+Bütün uçlar uygulama Bearer JWT’sini gerektirir. `request_id` istemcinin ürettiği UUID’dir. Aynı kimlik ve aynı içerikle yeniden deneme aynı gönderiyi döndürür. Aynı kimlikle farklı içerik 409 alır. Yeni bir paylaşım için yeni kimlik kullanılır. Arka arkaya aynı şarkıyı bilinçli paylaşmak mümkündür. İstemciden şarkı başlığı veya sanatçı bilgisi kabul edilmez. Backend, Spotify’dan şarkıyı doğrular ve mevcut `tracks`, `artists`, `track_artists`, `posts` tablolarına transaction içinde yazar. Spotify kimliklerindeki mevcut benzersiz indeksler tekrar kayıt oluşturulmasını engeller.
+
+Spotify katalog erişimi Client Credentials kullanır. Backend’in yerel `.env` dosyasında mevcut `SPOTIFY_CLIENT_ID` ve `SPOTIFY_CLIENT_SECRET` alanları doldurulmalı ve backend yeniden oluşturulmalıdır. Anahtarlar frontend’e eklenmez. Katalog erişimi kişisel Spotify hesap bağlantısını gerektirmez. Aramalar Türkiye pazarı (`TR`) için yapılır. Spotify geliştirme modu ve uygulama erişim kısıtları canlı API sonucunu etkileyebilir. Kaynak ve bağlantı sözleşmeleri [Spotify arama referansı](https://developer.spotify.com/documentation/web-api/reference/search) ve [Client Credentials rehberi](https://developer.spotify.com/documentation/web-api/tutorials/client-credentials-flow) üzerinden kontrol edildi.
+
+Bu özellik yeni bağımlılık, ortam değişkeni veya migration eklemez. Talha’nın Spotify bağlantı değişiklikleri güncel olmalı ve mevcut migration’lar `c7e2a1049b63` sürümüne uygulanmış olmalıdır. Kendi yerel ortamınızda proje kökünden `docker compose up --build -d`, ardından `docker compose exec backend alembic upgrade head` çalıştırın. Veritabanını sıfırlamayın.
+
+Kontroller
+
+```bash
+# backend ortamında; script kendi geçici test DB’sini oluşturup siler
+python tests/test_posts.py
+python -m unittest discover -s tests -p test_spotify_catalog.py
+# frontend klasöründe
+npm run typecheck
+npm run lint
+node --test tests/*.test.cjs
+```
+
+Spotify HTTP testlerde mock edilir. `test_posts.py` gerçek PostgreSQL ve JWT kullanır, DB rolünde CREATEDB yetkisi gerekir. Canlı kabul kontrolünde iki farklı hesapla açıklamalı/açıklamasız paylaşım, profil görünümü, yalnız sahibin silmesi, boş arama ve Spotify erişim hatası denenmelidir.
