@@ -1,6 +1,8 @@
 import { getPublicProfile, type FollowListKind, type PublicUserProfileRead } from "../lib/follow";
 import { BackButton, SocialStatus, SuccessNotice } from "../components/SocialUI";
 import BrandLogo from "../components/BrandLogo";
+import SpotifyConnectionCard from "../components/spotify/SpotifyConnectionCard";
+import PublicSpotifyCard from "../components/spotify/PublicSpotifyCard";
 import { ApiError, type AuthUser } from "../lib/auth";
 import { palette } from "../lib/palette";
 
@@ -50,6 +52,7 @@ interface ProfileScreenProps {
   userId?: string;
   socialRevision?: number;
   onList?: (id: string, kind: FollowListKind) => void;
+  publicSpotify?: Pick<PublicUserProfileRead, "spotify_connected" | "spotify_profile_url">;
 }
 
 type ProfileTab = "posts" | "series" | "likes";
@@ -82,6 +85,7 @@ export default function ProfileScreen({
   onLogout,
   onProfileLoaded,
   token, userId, socialRevision, onList,
+  publicSpotify,
 }: ProfileScreenProps) {
   const isPublic = !!onBack;
   const [counts, setCounts] = useState<PublicUserProfileRead | null>(null);
@@ -283,26 +287,14 @@ export default function ProfileScreen({
           </View>
         </View>
 
+        {isPublic && publicSpotify && <PublicSpotifyCard
+          key={userId}
+          username={profile.username}
+          connected={publicSpotify.spotify_connected}
+          profileUrl={publicSpotify.spotify_profile_url}
+        />}
         {!isPublic && <>
-        <View style={styles.spotifyCard}>
-          <View style={styles.spotifyIcon}>
-            <Ionicons name="musical-notes" size={28} color={palette.mint} />
-          </View>
-          <View style={styles.spotifyContent}>
-            <Text style={styles.spotifyTitle}>Müziğini profiline taşı</Text>
-            <Text style={styles.spotifyDescription}>Spotify hesabını bağla, müzik zevkini paylaş.</Text>
-          </View>
-          <Pressable
-            disabled
-            accessibilityRole="button"
-            accessibilityLabel="Spotify bağla, yakında"
-            accessibilityState={{ disabled: true }}
-            style={styles.spotifyButton}
-          >
-            <Text style={styles.spotifyButtonText}>Spotify Bağla</Text>
-            <Text style={styles.spotifySoon}>Yakında</Text>
-          </Pressable>
-        </View>
+        <SpotifyConnectionCard key={token ?? "preview"} token={token} onSessionExpired={onLogout} />
         {/* ROZETLER */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>
@@ -762,24 +754,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "700",
   },
-  spotifyCard: {
-    marginTop: 14, padding: 16, borderRadius: 18,
-    backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.mintSurface,
-    flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 12,
-  },
-  spotifyIcon: {
-    width: 46, height: 46, borderRadius: 14, backgroundColor: palette.surface,
-    alignItems: "center", justifyContent: "center",
-  },
-  spotifyContent: { flex: 1, minWidth: 150 },
-  spotifyTitle: { color: palette.text, fontSize: 14, fontWeight: "700" },
-  spotifyDescription: { color: palette.muted, fontSize: 12, lineHeight: 18, marginTop: 4 },
-  spotifyButton: {
-    paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12,
-    backgroundColor: palette.mintSurface, alignItems: "center", minHeight: 46,
-  },
-  spotifyButtonText: { color: palette.mint, fontSize: 12, fontWeight: "700" },
-  spotifySoon: { color: palette.muted, fontSize: 10, marginTop: 3 },
   // BOLUM BASLIKLARI
   sectionHeader: {
     flexDirection: "row",

@@ -1,5 +1,15 @@
 # Music App — ekip kurulum rehberi
 
+## Spotify bağlantısının diğer profillerde gösterilmesi
+
+`GET /users/{user_id}` profil yanıtı artık `spotify_connected` ve `spotify_profile_url` alanlarını içerir. Token'lar ve hesap eşleştirme kimliği bu yanıta eklenmez. Profil kartı bağlantı durumunu gösterir; Spotify'ın `/me` yanıtındaki `external_urls.spotify` adresi varsa “Spotify’da aç” düğmesi görüntülenir. Hesap eşleştirmede kullanılan `account_id` değeriyle profil URL'si üretilmez.
+
+Yeni `c7e2a1049b63` migration'ı `spotify_accounts.spotify_profile_url` alanını ekler; mevcut hesap ve token kayıtları korunur. Ekip üyeleri güncel kodu aldıktan sonra `docker compose exec backend alembic upgrade head` çalıştırmalıdır. Yeni bağımlılık veya ortam değişkeni yoktur.
+
+Önceden bağlanan hesaplarda profil adresi kayıtlı değildir. Kullanıcı kendi profilindeki **Profil bağlantısını güncelle** düğmesiyle aynı hesabı yeniden yetkilendirebilir; bağlantıyı kaldırması gerekmez. Bu işlem tamamlanana kadar diğer profiller bağlantının varlığını gösterir, açma düğmesi göstermez. Spotify adres göndermiyorsa da yanlış bir adres tahmin edilmez.
+
+Kontroller: `docker compose exec -e PYTHONPATH=/code backend python tests/test_follow.py` geçici PostgreSQL veritabanında profil görünürlüğü, callback kayıt/güncelleme ve bağlantı kaldırmayı test eder; uygulama veritabanına test kaydı yazmaz. `docker compose exec backend python -m unittest discover -s tests -p test_spotify_profile.py -v` URL ayrıştırmasını gerçek Spotify isteği yapmadan kontrol eder.
+
 Spotify entegrasyonlu sosyal müzik eşleştirme uygulaması. MVP tasarımı kullanıcı hesabı, müzik analizi ve uyumu, takip, şarkı gönderileri, beğeni, yorum, şarkı mesajları, günlük streak ve rozetleri kapsar. Spotify bağlantısı isteğe bağlıdır. Müzik uyumu, yapay zekâ (AI) destekli müzik analizi sonucunda oluşturulan 0–10 arası tür puanlarından hesaplanacaktır. Çalma listeleri MVP kapsamı dışındadır.
 
 ## Mevcut durum

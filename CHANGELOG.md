@@ -3,6 +3,64 @@
 Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. Yeni kayıtlar en üste, bu açıklamanın altına yazılır. Aynı gün aynı geliştiricinin değişiklikleri tek tarih/isim başlığı altında biriktirilir; her iş için yeni başlık açılmaz. Bu günlük Git commit mesajının yerine geçmez.
 
 
+## 2026-11-07 — Talha — Spotify hesap bağlama
+
+### Yapılan değişiklikler
+- Diğer kullanıcıların profiline Spotify bağlantı durumu ve gerçek profil URL'si varsa “Spotify’da aç” kartı eklendi. Profil API'si yalnız bağlantı durumu ve URL döndürür; token veya hesap eşleştirme kimliği paylaşmaz. URL'ler backend/frontend üzerinde Spotify kullanıcı profili adresi olarak doğrulanır.
+- Yeni `c7e2a1049b63` migration'ı nullable `spotify_profile_url` sütununu ekler. OAuth callback'i Spotify'ın verdiği profil adresini kaydeder; mevcut hesaplar için kendi profillerine tek seferlik “Profil bağlantısını güncelle” işlemi eklendi. SQL controller'larda tutuldu; README'ler güncellendi.
+- Spotify kartının bağlı/bağlı olmayan görünümleri kullanıcının eklediği `spotify_logo.png`, koyu yeşil geçiş, durum rozeti, bağlanma tarihi, üstte yenileme düğmesi ve yeniden düzenlenen bağlantı kaldırma onayı ile güncellendi.
+- Spotify token yönetimindeki SQL, kilit ve transaction işlemleri mevcut proje düzenine uygun olarak `spotify_controller.py` içine taşındı; DB işlemi yapan `services/spotify/connection.py` kaldırıldı. Fonksiyonun davranışı korundu ve tekrarlanan controller import'u temizlendi.
+- Profildeki pasif Spotify kartı backend'e bağlandı: bağlantı durumunu okuma, Spotify izin ekranını açma, elle yenileme ve kart içi onayla bağlantı kaldırma eklendi.
+- API işlemleri `frontend/src/lib/spotify.ts`, durum/istek yönetimi `frontend/src/hooks/useSpotifyConnection.ts`, arayüz `frontend/src/components/spotify/SpotifyConnectionCard.tsx` altında ayrıldı. Oturum değişiminde kart yeniden oluşturulur; ayrılırken istekler iptal edilir.
+- Web'de popup engeli geri bildirimi, mobilde sistem tarayıcısı, uygulamaya/sekme odağına dönüşte durum sorgulama ve bekleyen isteğin süresi boyunca yalnız ön planda beş saniyelik kontrol eklendi. İzin bağlantısının Spotify origin'ine ait olduğu doğrulanır.
+- Hata/yeniden deneme, yükleme, giriş gerekliliği ve 401 sonrası mevcut oturum kapatma davranışları eklendi. Spotify token'ları frontend'e taşınmaz.
+- Frontend README güncellendi. ESLint, üretilmiş `.expo` ve `dist` çıktıları yerine kaynak dosyalarını denetleyecek şekilde düzenlendi.
+
+### Yapılan kontroller
+- Herkese açık Spotify profili için TypeScript, lint, 15 frontend testi, 3 backend URL testi ve geçici PostgreSQL'de 8 API entegrasyon testi başarılı. Callback, token gizliliği, URL'siz eski kayıt ve bağlantı kaldırma doğrulandı; Spotify HTTP yanıtları callback testinde mock edildi. Expo web export başarılı. Gerçek Spotify yönlendirmesi ve cihaz/tarayıcı etkileşimi denenmedi.
+- Yeni migration yerel veritabanına uygulandı; `alembic check` şema uyumunu doğruladı. Mevcut kullanıcı/bağlantı verileri silinmedi.
+- Spotify kartı tasarım güncellemesinden sonra TypeScript, lint ve Spotify logo asset'ini içeren Expo web export başarılı. Tarayıcı/cihaz üzerinde görsel etkileşim kontrolü yapılmadı.
+- Backend düzenlemesinde taşınan fonksiyonun AST karşılaştırması aynı kaldı; Python sözdizimi ve Spotify servislerinde SQL/transaction çağrısı bulunmadığı doğrulandı. Docker içinde controller import'u ve OpenAPI üzerinden dört Spotify endpoint'i kontrol edildi. Gerçek token yenileme veya DB yazma testi bu taşıma için çalıştırılmadı.
+- `npm run typecheck` ve `npm run lint` başarılı. İlk lint kontrolünde üretilmiş Expo dosyaları ve yeni hook'un başlangıç yüklemesi hata verdi; lint kapsamı ve yükleme akışı düzeltilince kontrol geçti.
+- Takip ve Spotify API mock testleri 14/14 başarılı (8 yeni Spotify testi): Bearer/durum sorgusu, izin adresi ve süre doğrulaması, boş 204, HTTP hata durumları, istek iptali ve ağ/yanıt hataları.
+- Expo web export ve Android JavaScript export (`--no-bytecode`) başarılı. Hermes bytecode/native derleme, iOS ve canlı tarayıcı/cihaz OAuth etkileşimi çalıştırılmadı.
+
+### Ekip için uygulanacak adımlar
+- Diğer profil Spotify bağlantıları için `docker compose exec backend alembic upgrade head` gerekir (yeni sürüm: `c7e2a1049b63`). Eski hesap sahibi profil bağlantısını kendi kartından bir kez güncellemelidir. Profil URL'si eklemesi ilave bağımlılık veya ortam değişkeni gerektirmez; ilk Spotify kurulumu aşağıda açıklanmıştır.
+- Yeni frontend bağımlılığı, ortam değişkeni veya migration yok. Kullanıcının geliştirdiği Spotify backend endpoint'leri ve ayarları hazır olmalı.
+- Mevcut `EXPO_PUBLIC_API_URL` ile Expo çalıştırılır. Mobil OAuth testi için backend callback'i telefondan erişilebilir HTTPS adresine ayarlanmalı ve aynı adres Spotify Dashboard'a eklenmelidir; bilgisayardaki loopback callback telefon için kullanılamaz.
+
+#### Spotify anahtarlarını alma ve backend ortam ayarları
+
+1. [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) üzerinden giriş yapın. Ekipçe kullanılan bir uygulama varsa onun ayarlarını kullanın; ayrı bir yerel uygulama kuracaksanız **Create app** ile oluşturup API olarak **Web API** seçin. Android uygulaması da Spotify verilerini backend üzerinden bu API ile alır.
+2. Uygulamanın **Settings** bölümünde **Redirect URI** olarak bilgisayar tarayıcısında test için `http://127.0.0.1:8000/spotify/callback` ekleyip kaydedin. `localhost` kullanmayın. Telefon testi için telefondan erişilebilir HTTPS backend adresini kullanın. Dashboard ve `.env` içindeki URI birebir aynı olmalıdır.
+3. **Settings** bölümündeki **Client ID** ve **Client Secret** değerlerini alın. **Users Management** bölümünde test yapacak Spotify hesaplarını izin listesine ekleyin. [Development Mode](https://developer.spotify.com/documentation/web-api/concepts/quota-modes) için uygulama sahibinin Premium hesabı gerekir; en fazla 5 izinli kullanıcı desteklenir.
+4. Mevcut `backend/.env` dosyasını koruyarak aşağıdaki alanları ekleyin. Bu örnek temsili yer tutucular içerir; gerçek değerleri yalnız kendi ortam dosyanıza yazın:
+
+```dotenv
+SPOTIFY_CLIENT_ID=BURAYA_DASHBOARD_CLIENT_ID
+SPOTIFY_CLIENT_SECRET=BURAYA_DASHBOARD_CLIENT_SECRET
+SPOTIFY_REDIRECT_URI=http://127.0.0.1:8000/spotify/callback
+SPOTIFY_TOKEN_ENCRYPTION_KEY=BURAYA_URETTIGINIZ_ANAHTAR
+```
+
+5. `SPOTIFY_TOKEN_ENCRYPTION_KEY` Spotify'dan alınmaz; DB'ye kaydedilen access/refresh token'ları şifrelemek içindir. Anahtar henüz yoksa yerel PowerShell'de aşağıdaki komutla üretip çıktıyı ilgili `.env` alanına koyun. Kendi yerel DB'sini kullanan her geliştirici kendi anahtarını üretebilir. Mevcut anahtarı yeniden üretmeyin/değiştirmeyin; eski token'lar eski anahtar olmadan çözülemez. Ortak backend/DB kullanılıyorsa tüm backend örnekleri aynı şifreleme anahtarını kullanmalıdır.
+
+```powershell
+python -c "import base64,secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"
+```
+
+6. Client secret, şifreleme anahtarı ve Spotify token'larını `frontend/.env` veya `EXPO_PUBLIC_` değişkenlerine yazmayın; Git'e ve CHANGELOG'a eklemeyin. Frontend yalnız `EXPO_PUBLIC_API_URL` kullanır. Mevcut uygulama JWT'si için kullanılan `SECRET_KEY` ile Spotify token şifreleme anahtarı ayrı tutulur.
+7. Ortam değişkenleri ve Python bağımlılıklarının (`httpx`, `cryptography`) yüklenmesi için proje kökünden backend'i yeniden oluşturun. Ardından migration'ları uygulayın. Yalnız `docker compose restart`, değişen Compose ortam değişkenlerini yüklemez.
+
+```powershell
+docker compose up --build -d backend
+docker compose exec backend alembic upgrade head
+docker compose exec backend alembic check
+```
+
+8. Uygulamaya giriş yapıp **Profil → Spotify ile bağlan** üzerinden deneyin. İstenen Spotify izni `user-top-read` olur. Mevcut bağlantıda profil adresi eksikse **Profil bağlantısını güncelle** seçeneğini kullanın. Gerçek izin ekranı testini her geliştirici kendi izinli hesabıyla yapmalıdır.
+
 ## 2026-11-03 — Emir Peker — Arkadaş takip sistemi backend ve frontend
 
 ### Yapılan değişiklikler

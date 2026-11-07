@@ -17,6 +17,7 @@ from app.models.streak import Streak
 from app.models.daily_exchange import DailyExchange
 from app.models.badges import Badge
 from app.models.user_badge import UserBadge
+from app.models.spotify_oauth_state import SpotifyOAuthState
 
 __all__ = [
     "AuthSession",
@@ -36,4 +37,5 @@ __all__ = [
     "DailyExchange",
     "Badge",
     "UserBadge",
+    "SpotifyOAuthState",
 ]

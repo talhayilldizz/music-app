@@ -122,6 +122,7 @@ export default function PublicProfileScreen({
         posts: [],
       }}
       userId={userId}
+      publicSpotify={profile}
       onBack={onBack}
       onList={onList}
       listsDisabled={saving || loading || !!error}
