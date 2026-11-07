@@ -5,6 +5,7 @@ from psycopg import Connection
 from fastapi import HTTPException
 
 from app.schemas.follow_schema import PublicUserRead, PublicUserProfileRead
+from app.services.spotify.profile import normalize_spotify_profile_url
 
 
 def search_users(
@@ -56,6 +57,7 @@ def search_users(
         PublicUserRead.model_validate(user)
         for user in users
     ]
+
 def follow_user(
     connection: Connection,
     follower_id: UUID,
@@ -170,8 +172,11 @@ def get_public_profile(
                     SELECT COUNT(*)
                     FROM follows
                     WHERE follower_id = u.id
-                ) AS following_count
+                ) AS following_count,
+                (sa.user_id IS NOT NULL) AS spotify_connected,
+                sa.spotify_profile_url
             FROM users AS u
+            LEFT JOIN spotify_accounts AS sa ON sa.user_id = u.id
             WHERE u.id = %s
             """,
             (current_user_id, user_id),
@@ -184,6 +189,7 @@ def get_public_profile(
             detail="Kullanıcı bulunamadı.",
         )
 
+    profile["spotify_profile_url"] = normalize_spotify_profile_url(profile["spotify_profile_url"])
     return PublicUserProfileRead.model_validate(profile)
 
 

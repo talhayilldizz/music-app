@@ -6,7 +6,9 @@ Uygulama girişi `index.ts`, oturum durumu ve ekran geçişleri `App.tsx` içind
 src/
   components/
     ui/            # Ortak butonlar, form alanları ve auth yerleşimi
-  lib/             # Renk paletleri, oturum tipleri ve takip API modülü
+    spotify/       # Spotify bağlantı kartı
+  hooks/           # Spotify bağlantı durumu ve tarayıcıdan dönüş akışı
+  lib/             # Renk paletleri, oturum tipleri, takip ve Spotify API modülleri
   screens/         # Auth, profil, keşfet ve takip listesi ekranları
 ```
 
@@ -24,6 +26,7 @@ npm run android
 npm run lint
 npm run typecheck
 node --test tests/follow.test.cjs
+node --test tests/spotify.test.cjs
 ```
 
 Standart Android emülatör adresi `http://10.0.2.2:8000` değeridir. Yerel `.env` içinde `http://127.0.0.1:8000` kullanılıyorsa önce `adb reverse tcp:8000 tcp:8000` çalıştırılır; cihaz yeniden bağlandığında tekrarlamak gerekebilir.
@@ -48,3 +51,17 @@ Expo 58 fotoğraf yüklemesinde `expo-file-system` paketinin `File` nesnesi ve `
 Keşfet sekmesinde kullanıcı adı en az 2 karakterle aranır (350 ms debounce, en fazla 30 karakter). Sonuçtan açılan profilde gerçek takip sayıları ve takip işlemleri bulunur; kendi profilindeki sayılar da backend’den okunur. Takipçi/takip edilen listeleri 20 kayıtlık sayfalarla, “Daha fazla yükle” üzerinden açılır. Profil ve listeler arasında Geri butonu veya Android geri tuşuyla dönülür. Önizleme modunda kullanıcı araması giriş gerektirir; örnek profil korunur.
 
 Tüm takip istekleri mevcut oturum token’ını kullanır; 401 yanıtı giriş ekranına döndürür. Takip isteği sırasında buton kilitlenir, 409 dahil başarılı/uzlaştırılabilir sonuçlardan sonra profil yeniden okunur. Ağ hatasında kesinleşmemiş durum gösterilmez; tekrar yükleme sunucudaki son durumu getirir. Yeni bağımlılık, ortam değişkeni veya migration gerekmez. Mock testleri gerçek backend veya cihaz etkileşim testinin yerine geçmez.
+
+## Spotify hesabını bağlama
+
+Kendi profilindeki Spotify kartı `GET /spotify/status`, `POST /spotify/connect` ve `DELETE /spotify/disconnect` uçlarını kullanır. API isteklerinde uygulamanın mevcut JWT'si gönderilir; Spotify token'ları ve client secret frontend'e gelmez. Önizleme modunda bağlantı için giriş yapılması istenir. Yeni frontend bağımlılığı veya ortam değişkeni gerekmez.
+
+Bağla düğmesi web'de yeni sekmeyi kullanıcı tıklaması sırasında açar, backend'den gelen Spotify izin adresine yönlendirir. Açılır pencere engelliyse kullanıcıya izin vermesi söylenir. Mobilde sistem tarayıcısı açılır. Callback backend'de tamamlandığında kullanıcı uygulamaya/önceki sekmeye döner. Odak veya ön plan değişiminde durum yeniden okunur; bekleyen bağlantı süresince yalnız ön planda beş saniyede bir kontrol edilir. “Durumu yenile” ile elle de sorgulanabilir. Süre dolarsa yeniden bağlantı başlatılabilir; iptal veya hata ayrıntısı backend callback sayfasında gösterilir. Aynı düğmeye tekrar basmak önceki bekleyen bağlantıyı geçersiz kılar.
+
+Bağlantı kaldırma kart içindeki onayla yapılır. Ağ hatası sonrası durum kesinleştirilmez; yeniden sorgulama istenir. Uygulama oturumu geçersizse mevcut giriş akışına dönülür. Bağlı durumu backend'deki kayıt durumudur; Spotify yetkisinin hâlâ geçerli olduğunu tek başına kanıtlamaz.
+
+Backend Spotify ayarları ve migration'ı hazır olmalıdır. `SPOTIFY_REDIRECT_URI` Developer Dashboard'daki adresle eşleşmelidir. Bilgisayar tarayıcısındaki ilk testte `http://127.0.0.1:8000/spotify/callback` kullanılabilir. Telefonda bu adres telefonu gösterir; mobil OAuth testi için telefondan erişilebilir HTTPS backend callback adresi yapılandırılmalıdır. `EXPO_PUBLIC_API_URL` frontend API adresidir ve Spotify callback adresinden bağımsızdır. Mevcut backend CORS listesi yerel web için `http://localhost:8081` ve `http://127.0.0.1:8081` adreslerini kabul eder.
+
+Manuel kontrol: giriş yap → Profil → Spotify Bağla → Spotify iznini onayla → uygulamaya dön → “Bağlı” durumunu doğrula → bağlantıyı kaldırmayı onayla → bağlı olmadığını doğrula. İzni reddetme, popup engeli ve ağ hatası da ayrıca denenmelidir. API mock testleri canlı OAuth ve cihaz etkileşimini doğrulamaz.
+
+Diğer kullanıcıların profilinde Spotify bağlantı durumu ve geçerli bir profil adresi varsa “Spotify’da aç” düğmesi gösterilir. Düğme Spotify profilini sistemin URL yönlendirmesiyle açar; mobil işletim sistemi ayarına göre Spotify uygulaması veya tarayıcı kullanılabilir. Bağlantı kurulmamışsa “Bağlı değil” görünür. Eski hesaplarda profil adresi eksikse hesap sahibi kendi kartındaki “Profil bağlantısını güncelle” düğmesiyle tekrar izin verebilir. Durum kontrolü bu güncelleme sırasında eski bağlantıyı başarı saymaz; profil adresi gelene veya istek süresi dolana kadar bekler.

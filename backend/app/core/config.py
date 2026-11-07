@@ -9,6 +9,10 @@ class Settings(BaseSettings):
     SUPABASE_URL: str
     SUPABASE_SECRET_KEY: SecretStr
     SUPABASE_STORAGE_BUCKET: str = "avatars"
+    SPOTIFY_CLIENT_ID: str = ""
+    SPOTIFY_CLIENT_SECRET: SecretStr = SecretStr("")
+    SPOTIFY_REDIRECT_URI: str = "http://127.0.0.1:8000/spotify/callback"
+    SPOTIFY_TOKEN_ENCRYPTION_KEY: SecretStr = SecretStr("")
     SECRET_KEY: SecretStr = Field(min_length=32)
 
     ALGORITHM: Literal["HS256"] = "HS256"

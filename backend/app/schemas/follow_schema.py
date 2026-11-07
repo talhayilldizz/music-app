@@ -21,3 +21,5 @@ class PublicUserProfileRead(PublicUserRead):
 
     followers_count: int = Field(ge=0)
     following_count: int = Field(ge=0)
+    spotify_connected: bool = False
+    spotify_profile_url: str | None = None

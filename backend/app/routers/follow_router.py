@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 
 from app.controllers.follow_controller import (
     follow_user,
@@ -73,9 +73,11 @@ def get_user_profile_endpoint(
     user_id: UUID,
     current_user: CurrentUser,
     connection: DatabaseConnection,
+    response: Response,
 ) -> PublicUserProfileRead:
     """Kullanıcının herkese açık profilini getirir."""
 
+    response.headers["Cache-Control"] = "no-store"
     return get_public_profile(
         connection=connection,
         current_user_id=current_user.id,

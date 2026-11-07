@@ -10,6 +10,8 @@ export interface PublicUserRead {
 export interface PublicUserProfileRead extends PublicUserRead {
   followers_count: number;
   following_count: number;
+  spotify_connected: boolean;
+  spotify_profile_url: string | null;
 }
 export type FollowListKind = "followers" | "following";
 export const PAGE_SIZE = 20;

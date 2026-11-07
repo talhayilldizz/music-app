@@ -42,6 +42,11 @@ class SpotifyAccount(Base):
         nullable=True,
     )
 
+    spotify_profile_url: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
     refresh_token_encrypted: Mapped[str | None] = mapped_column(
         Text,
         nullable=True,

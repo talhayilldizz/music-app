@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 from uuid import uuid4
+from unittest.mock import patch
 
 import psycopg
 from alembic import command
@@ -90,6 +91,101 @@ class FollowAPITests(unittest.TestCase):
 
         with psycopg.connect(TEST_PG_URL) as conn:
             conn.execute("DELETE FROM follows")
+            conn.execute("DELETE FROM spotify_oauth_states")
+            conn.execute("DELETE FROM spotify_accounts")
+
+    def test_spotify_profile_public_visibility_and_disconnect(self):
+        a, b = self.users["a"], self.users["b"]
+        path = f"/users/{a['id']}"
+        initial = self.client.get(path, headers=b["headers"])
+        self.assertEqual(initial.status_code, 200, initial.text)
+        self.assertFalse(initial.json()["spotify_connected"])
+        self.assertIsNone(initial.json()["spotify_profile_url"])
+
+        profile_url = "https://open.spotify.com/user/public-test-user"
+        with psycopg.connect(TEST_PG_URL) as conn:
+            conn.execute(
+                """INSERT INTO spotify_accounts
+                    (user_id, spotify_user_id, spotify_profile_url,
+                     access_token_encrypted, refresh_token_encrypted)
+                    VALUES (%s, %s, %s, %s, %s)""",
+                (a["id"], "immutable-test-account", profile_url, "encrypted-access", "encrypted-refresh"),
+            )
+        response = self.client.get(path, headers=b["headers"])
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.assertTrue(response.json()["spotify_connected"])
+        self.assertEqual(response.json()["spotify_profile_url"], profile_url)
+        for field in ("email", "spotify_user_id", "access_token_encrypted", "refresh_token_encrypted"):
+            self.assertNotIn(field, response.json())
+
+        # Old links without URLs still show connected; invalid URLs are not exposed.
+        for stored_url in (None, "https://attacker.test/user/example"):
+            with psycopg.connect(TEST_PG_URL) as conn:
+                conn.execute("UPDATE spotify_accounts SET spotify_profile_url = %s WHERE user_id = %s", (stored_url, a["id"]))
+            data = self.client.get(path, headers=b["headers"]).json()
+            self.assertTrue(data["spotify_connected"])
+            self.assertIsNone(data["spotify_profile_url"])
+
+        removed = self.client.delete("/spotify/disconnect", headers=a["headers"])
+        self.assertEqual(removed.status_code, 204, removed.text)
+        after = self.client.get(path, headers=b["headers"]).json()
+        self.assertFalse(after["spotify_connected"])
+        self.assertIsNone(after["spotify_profile_url"])
+
+    def test_spotify_callback_saves_public_url_without_exposing_tokens(self):
+        from app.services.spotify.oauth import hash_oauth_state
+        from app.services.spotify.profile import SpotifyIdentity
+        from app.services.spotify.tokens import SpotifyTokens
+
+        a, b = self.users["a"], self.users["b"]
+        state = uuid4().hex
+        with psycopg.connect(TEST_PG_URL) as conn:
+            session_id = conn.execute(
+                "SELECT id FROM auth_sessions WHERE user_id = %s AND revoked_at IS NULL LIMIT 1",
+                (a["id"],),
+            ).fetchone()[0]
+            conn.execute(
+                """INSERT INTO spotify_oauth_states (user_id, state_hash, session_id, expires_at)
+                VALUES (%s, %s, %s, clock_timestamp() + INTERVAL '10 minutes')""",
+                (a["id"], hash_oauth_state(state), session_id),
+            )
+        tokens = SpotifyTokens(access_token="test-access", refresh_token="test-refresh", expires_in=3600,
+                               token_type="Bearer", scope="user-top-read")
+        identity = SpotifyIdentity(account_id="immutable-test-account",
+                                   external_urls={"spotify": "https://open.spotify.com/user/public-test-user?si=share"})
+        with patch("app.controllers.spotify_controller.exchange_authorization_code", return_value=tokens), \
+             patch("app.controllers.spotify_controller.get_spotify_identity", return_value=identity), \
+             patch("app.controllers.spotify_controller.encrypt_spotify_token", side_effect=lambda token: "encrypted:" + token):
+            response = self.client.get("/spotify/callback", params={"state": state, "code": "fake-code"})
+        self.assertEqual(response.status_code, 200, response.text)
+        public = self.client.get(f"/users/{a['id']}", headers=b["headers"]).json()
+        self.assertTrue(public["spotify_connected"])
+        self.assertEqual(public["spotify_profile_url"], "https://open.spotify.com/user/public-test-user")
+        self.assertNotIn("test-access", str(public))
+        self.assertNotIn("test-refresh", str(public))
+        status = self.client.get("/spotify/status", headers=a["headers"])
+        self.assertEqual(status.json()["spotify_profile_url"], public["spotify_profile_url"])
+        # The consumed state cannot repeat the callback.
+        repeated = self.client.get("/spotify/callback", params={"state": state, "code": "fake-code"})
+        self.assertEqual(repeated.status_code, 400)
+
+        # Reauthorization fills URLs missing from accounts linked before migration.
+        new_state = uuid4().hex
+        with psycopg.connect(TEST_PG_URL) as conn:
+            conn.execute("UPDATE spotify_accounts SET spotify_profile_url = NULL WHERE user_id = %s", (a["id"],))
+            conn.execute(
+                """INSERT INTO spotify_oauth_states (user_id, state_hash, session_id, expires_at)
+                VALUES (%s, %s, %s, clock_timestamp() + INTERVAL '10 minutes')""",
+                (a["id"], hash_oauth_state(new_state), session_id),
+            )
+        with patch("app.controllers.spotify_controller.exchange_authorization_code", return_value=tokens), \
+             patch("app.controllers.spotify_controller.get_spotify_identity", return_value=identity), \
+             patch("app.controllers.spotify_controller.encrypt_spotify_token", side_effect=lambda token: "encrypted:" + token):
+            refreshed = self.client.get("/spotify/callback", params={"state": new_state, "code": "fake-new-code"})
+        self.assertEqual(refreshed.status_code, 200, refreshed.text)
+        updated = self.client.get(f"/users/{a['id']}", headers=b["headers"]).json()
+        self.assertEqual(updated["spotify_profile_url"], public["spotify_profile_url"])
 
     def test_jwt_required(self):
         b_id = self.users["b"]["id"]

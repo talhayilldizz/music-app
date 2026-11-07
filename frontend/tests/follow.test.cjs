@@ -47,6 +47,8 @@ test("profile and list preserve server fields and pagination", async () => {
     followers_count: 31,
     following_count: 4,
     is_following: true,
+    spotify_connected: true,
+    spotify_profile_url: "https://open.spotify.com/user/public-user",
   };
   mock(async (url) => {
     if (url.endsWith("/users/u")) return Response.json(profile);
