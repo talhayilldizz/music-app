@@ -5,6 +5,7 @@ from fastapi import HTTPException
 from psycopg import Connection
 from psycopg.errors import UniqueViolation
 
+from app.controllers.notification_controller import notify_spotify_followers
 from app.schemas.spotify_schema import (
     SpotifyAuthorizationRead,
     SpotifyConnectionRead,
@@ -216,6 +217,13 @@ def complete_spotify_connection(
         try:
             with connection.transaction():
                 with connection.cursor() as cursor:
+                    # The user's row is locked for this entire OAuth callback.
+                    cursor.execute(
+                        "SELECT id FROM spotify_accounts WHERE user_id = %s",
+                        (user_id,),
+                    )
+                    is_new_connection = cursor.fetchone() is None
+
                     cursor.execute(
                         """
                         INSERT INTO spotify_accounts (
@@ -253,6 +261,8 @@ def complete_spotify_connection(
                     )
 
                     saved_account = cursor.fetchone()
+                    if saved_account is not None and is_new_connection:
+                        notify_spotify_followers(cursor, user_id, saved_account["id"])
 
         except UniqueViolation:
             raise HTTPException(

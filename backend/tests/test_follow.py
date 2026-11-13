@@ -90,6 +90,7 @@ class FollowAPITests(unittest.TestCase):
         assert urlsplit(TEST_PG_URL).path.lstrip("/") == DB_NAME
 
         with psycopg.connect(TEST_PG_URL) as conn:
+            conn.execute("DELETE FROM notifications")
             conn.execute("DELETE FROM follows")
             conn.execute("DELETE FROM spotify_oauth_states")
             conn.execute("DELETE FROM spotify_accounts")
@@ -139,6 +140,10 @@ class FollowAPITests(unittest.TestCase):
         from app.services.spotify.tokens import SpotifyTokens
 
         a, b = self.users["a"], self.users["b"]
+        c = self.users["c"]
+        for follower in (b, c):
+            followed = self.client.post(f"/users/{a['id']}/follow", headers=follower["headers"])
+            self.assertEqual(followed.status_code, 204)
         state = uuid4().hex
         with psycopg.connect(TEST_PG_URL) as conn:
             session_id = conn.execute(
@@ -170,6 +175,19 @@ class FollowAPITests(unittest.TestCase):
         repeated = self.client.get("/spotify/callback", params={"state": state, "code": "fake-code"})
         self.assertEqual(repeated.status_code, 400)
 
+        # A canceled OAuth callback must not create notifications.
+        failed_state = uuid4().hex
+        with psycopg.connect(TEST_PG_URL) as conn:
+            conn.execute(
+                """INSERT INTO spotify_oauth_states (user_id, state_hash, session_id, expires_at)
+                VALUES (%s, %s, %s, clock_timestamp() + INTERVAL '10 minutes')""",
+                (a["id"], hash_oauth_state(failed_state), session_id),
+            )
+        rejected = self.client.get(
+            "/spotify/callback", params={"state": failed_state, "error": "access_denied"}
+        )
+        self.assertEqual(rejected.status_code, 400)
+
         # Reauthorization fills URLs missing from accounts linked before migration.
         new_state = uuid4().hex
         with psycopg.connect(TEST_PG_URL) as conn:
@@ -186,6 +204,50 @@ class FollowAPITests(unittest.TestCase):
         self.assertEqual(refreshed.status_code, 200, refreshed.text)
         updated = self.client.get(f"/users/{a['id']}", headers=b["headers"]).json()
         self.assertEqual(updated["spotify_profile_url"], public["spotify_profile_url"])
+
+        for follower in (b, c):
+            items = self.client.get("/notifications", headers=follower["headers"]).json()["items"]
+            self.assertEqual([(item["actor_id"], item["type"]) for item in items], [(a["id"], "spotify_connected")])
+        actor_items = self.client.get("/notifications", headers=a["headers"]).json()["items"]
+        self.assertTrue(all(item["type"] == "follow" for item in actor_items))
+
+    def test_notification_paging_and_read_ownership(self):
+        a, b, c = (self.users[key] for key in ("a", "b", "c"))
+        path = f"/users/{b['id']}/follow"
+        self.assertEqual(self.client.get("/notifications").status_code, 401)
+        for source in (a, c):
+            self.assertEqual(self.client.post(path, headers=source["headers"]).status_code, 204)
+            self.assertEqual(self.client.post(path, headers=source["headers"]).status_code, 409)
+
+        headers = b["headers"]
+        count = "/notifications/unread-count"
+        self.assertEqual(self.client.get(count, headers=headers).json(), {"count": 2})
+        page = self.client.get("/notifications?limit=1", headers=headers).json()
+        self.assertEqual(page["next_offset"], 1)
+        item = page["items"][0]
+        self.assertEqual(item["actor_id"], c["id"])
+        self.assertEqual(item["type"], "follow")
+        self.assertIsNone(item["read_at"])
+        second = self.client.get("/notifications?limit=1&offset=1", headers=headers).json()
+        self.assertEqual(second["items"][0]["actor_id"], a["id"])
+        self.assertIsNone(second["next_offset"])
+
+        read_path = f"/notifications/{item['id']}/read"
+        self.assertEqual(self.client.get("/notifications", headers=a["headers"]).json()["items"], [])
+        self.assertEqual(self.client.patch(read_path, headers=a["headers"]).status_code, 404)
+        self.assertEqual(self.client.patch("/notifications/read-all", headers=a["headers"]).status_code, 204)
+        self.assertEqual(self.client.get(count, headers=headers).json(), {"count": 2})
+
+        self.assertEqual(self.client.patch(read_path, headers=headers).status_code, 204)
+        first_read = self.client.get("/notifications", headers=headers).json()["items"][0]["read_at"]
+        self.assertIsNotNone(first_read)
+        self.assertEqual(self.client.patch(read_path, headers=headers).status_code, 204)
+        self.assertEqual(self.client.get(count, headers=headers).json(), {"count": 1})
+        self.assertEqual(self.client.patch("/notifications/read-all", headers=headers).status_code, 204)
+        self.assertEqual(self.client.get(count, headers=headers).json(), {"count": 0})
+        items = self.client.get("/notifications", headers=headers).json()["items"]
+        self.assertEqual(items[0]["read_at"], first_read)
+        self.assertIsNotNone(items[1]["read_at"])
 
     def test_jwt_required(self):
         b_id = self.users["b"]["id"]

@@ -1,0 +1,28 @@
+import { request } from "./follow";
+
+export interface Notification {
+  id: string;
+  actor_id: string;
+  username: string;
+  profile_image_url: string | null;
+  type: "follow" | "spotify_connected";
+  created_at: string;
+  read_at: string | null;
+}
+
+interface NotificationPage {
+  items: Notification[];
+  next_offset: number | null;
+}
+
+export const getNotifications = (token: string, offset: number, signal?: AbortSignal) =>
+  request<NotificationPage>(token, `/notifications?offset=${offset}`, "GET", signal);
+
+export const getUnreadCount = (token: string, signal?: AbortSignal) =>
+  request<{ count: number }>(token, "/notifications/unread-count", "GET", signal);
+
+export const markNotificationRead = (token: string, id: string) =>
+  request<void>(token, `/notifications/${encodeURIComponent(id)}/read`, "PATCH");
+
+export const markAllNotificationsRead = (token: string) =>
+  request<void>(token, "/notifications/read-all", "PATCH");

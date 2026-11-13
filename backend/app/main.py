@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.routers.auth_router import router as auth_router
 from app.routers.user_router import router as user_router
+from app.routers.notification_router import router as notification_router
 from app.routers.follow_router import router as follow_router
 from app.routers.spotify_router import router as spotify_router
 from app.core.config import settings
@@ -17,6 +18,7 @@ app.include_router(post_router)
 app.include_router(auth_router)
 app.include_router(user_router)
 app.include_router(follow_router)
+app.include_router(notification_router)
 app.include_router(spotify_router)
 
 
@@ -47,7 +49,7 @@ async def security_headers(request: Request, call_next):
         return JSONResponse(status_code=400, content={"detail": "HTTPS bağlantısı gereklidir."}, headers={"Cache-Control": "no-store"})
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
-    if request.url.path.startswith(("/auth", "/spotify", "/posts")) or request.url.path.endswith("/posts"):
+    if request.url.path.startswith(("/auth", "/spotify", "/posts", "/notifications")) or request.url.path.endswith("/posts"):
         response.headers["Cache-Control"] = "no-store"
         response.headers["Pragma"] = "no-cache"
     if settings.REQUIRE_HTTPS:
