@@ -14,8 +14,9 @@ export const mainTabs = [
   { key: "profile", label: "Profil", icon: "person-outline", activeIcon: "person" },
 ] as const;
 
-export default function BottomNav({ activeTab, onSelect }: {
+export default function BottomNav({ activeTab, onSelect, unreadCount }: {
   activeTab: MainTab;
+  unreadCount: number;
   onSelect: (tab: MainTab) => void;
 }) {
   const selectedIndex = mainTabs.findIndex((tab) => tab.key === activeTab);
@@ -62,6 +63,7 @@ export default function BottomNav({ activeTab, onSelect }: {
             key={tab.key}
             tab={tab}
             selected={activeTab === tab.key}
+            count={tab.key === "notifications" ? unreadCount : 0}
             onSelect={onSelect}
           />
         ))}
@@ -70,9 +72,10 @@ export default function BottomNav({ activeTab, onSelect }: {
   );
 }
 
-function NavItem({ tab, selected, onSelect }: {
+function NavItem({ tab, selected, count, onSelect }: {
   tab: (typeof mainTabs)[number];
   selected: boolean;
+  count: number;
   onSelect: (tab: MainTab) => void;
 }) {
   const [hovered, setHovered] = useState(false);
@@ -103,7 +106,7 @@ function NavItem({ tab, selected, onSelect }: {
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}
       accessibilityRole="tab"
-      accessibilityLabel={tab.label}
+      accessibilityLabel={count > 0 ? `${tab.label}, ${count} okunmamış` : tab.label}
       accessibilityState={{ selected }}
       style={styles.item}
     >
@@ -124,6 +127,7 @@ function NavItem({ tab, selected, onSelect }: {
               size={21}
               color={highlighted ? palette.accent : palette.muted}
             />
+            {count > 0 && <Text style={styles.badge}>{count > 99 ? "99+" : count}</Text>}
           </View>
         )}
       </Animated.View>
@@ -177,6 +181,11 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     alignItems: "center",
     justifyContent: "center",
+  },
+  badge: {
+    position: "absolute", right: 0, top: 0, minWidth: 16, paddingHorizontal: 3,
+    borderRadius: 8, backgroundColor: palette.accent, color: palette.charcoal,
+    fontSize: 10, fontWeight: "700", textAlign: "center",
   },
   shareIcon: {
     width: 46,

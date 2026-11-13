@@ -16,7 +16,7 @@ export interface PublicUserProfileRead extends PublicUserRead {
 export type FollowListKind = "followers" | "following";
 export const PAGE_SIZE = 20;
 
-async function request<T>(
+export async function request<T>(
   token: string,
   path: string,
   method = "GET",
@@ -45,7 +45,7 @@ async function request<T>(
         response.status === 401
           ? "Oturumun sona erdi. Tekrar giriş yap."
           : response.status === 404
-            ? "Kullanıcı bulunamadı."
+            ? (typeof data?.detail === "string" ? data.detail : "Kullanıcı bulunamadı.")
             : response.status === 429
               ? "Çok fazla istek. Bir süre sonra tekrar dene."
               : typeof data?.detail === "string"

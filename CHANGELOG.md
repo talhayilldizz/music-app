@@ -3,6 +3,13 @@
 Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. Yeni kayıtlar en üste, bu açıklamanın altına yazılır. Aynı gün aynı geliştiricinin değişiklikleri tek tarih/isim başlığı altında biriktirilir; her iş için yeni başlık açılmaz. Bu günlük Git commit mesajının yerine geçmez.
 
 
+## 2026-11-13 — erd6mtopcu0 — Kullanıcı bildirimleri
+
+- Yeni takip ve Spotify bağlantıları için uygulama içi bildirimler eklendi. Spotify bağlantısı ve bildirimler aynı veritabanı işlemiyle kaydedilir. Aynı hesabın yeniden yetkilendirilmesi ve token yenileme bildirim oluşturmaz.
+- Bildirim listesi, okunmamış sayaç, tek ve toplu okundu işlemleri oturum sahibine göre sınırlandı. Mobil sekme, profil yönlendirmesi, sayfalama ve ekran durumları eklendi.
+- Yerel migration ve Alembic şema kontrolü başarılı. 34 backend testi ayrı gruplarda, 20 frontend testi, TypeScript, ESLint, Expo web ve Android JavaScript paketleme kontrolleri başarılı. Spotify callback testleri kontrollü yanıtlarla çalıştırıldı. Android cihaz üzerinde ekran testi yapılmadı.
+- Güncellemeyi aldıktan sonra `docker compose exec backend alembic upgrade head` çalıştırın. Yeni migration `ae63b7d491c2`.
+
 ## 2026-11-07 — Emir Peker — Spotify şarkı arama ve müzik gönderileri
 
 ### Yapılan değişiklikler
