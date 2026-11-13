@@ -9,6 +9,7 @@ from app.models.tracks import Track
 from app.models.artist import Artist
 from app.models.track_artist import TrackArtist
 from app.models.follow import Follow
+from app.models.notification import Notification
 from app.models.post import Post
 from app.models.post_like import PostLike
 from app.models.comment import Comment
@@ -29,6 +30,7 @@ __all__ = [
     "Artist",
     "TrackArtist",
     "Follow",
+    "Notification",
     "Post",
     "PostLike",
     "Comment",

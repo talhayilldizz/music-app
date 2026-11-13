@@ -74,12 +74,18 @@ def follow_user(
     with connection.cursor() as cursor:
         cursor.execute(
             """
-            INSERT INTO follows (follower_id, following_id)
-            SELECT %s, u.id
-            FROM users AS u
-            WHERE u.id = %s
-            ON CONFLICT (follower_id, following_id) DO NOTHING
-            RETURNING following_id
+            WITH new_follow AS (
+                INSERT INTO follows (follower_id, following_id)
+                SELECT %s, u.id
+                FROM users AS u
+                WHERE u.id = %s
+                ON CONFLICT (follower_id, following_id) DO NOTHING
+                RETURNING follower_id, following_id
+            )
+            INSERT INTO notifications (recipient_id, actor_id, type, event_id)
+            SELECT following_id, follower_id, 'follow', gen_random_uuid()
+            FROM new_follow
+            RETURNING recipient_id
             """,
             (follower_id, following_id),
         )
