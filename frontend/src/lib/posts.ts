@@ -96,6 +96,14 @@ export const searchTracks = (
     undefined,
     signal,
   );
+export const searchArtists = (token: string, query: string, signal?: AbortSignal) =>
+  request<CatalogTrack["artists"]>(
+    token,
+    `/spotify/artists/search?q=${encodeURIComponent(query)}`,
+    "GET",
+    undefined,
+    signal,
+  );
 export const createPost = (
   token: string,
   requestId: string,

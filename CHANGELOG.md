@@ -3,12 +3,46 @@
 Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. Yeni kayıtlar en üste, bu açıklamanın altına yazılır. Aynı gün aynı geliştiricinin değişiklikleri tek tarih/isim başlığı altında biriktirilir; her iş için yeni başlık açılmaz. Bu günlük Git commit mesajının yerine geçmez.
 
 
+## 2026-11-13 — Talha — Bildirim ve müzik profili birleştirmesi
+
+- Profil favorileri sanatçı ve albüm kartlarıyla yatay kaydırmalı gösteriliyor; önceki/sonraki okları ve Spotify bağlantıları eklendi. Web'de iç içe ScrollView dokunma çakışmasını gidermek için favoriler tarayıcının overflow alanını kullanıyor; mobilde native ScrollView korunuyor. Favorilerde başlayan dokunma ana menü sekmelerini değiştirmiyor; olay yayılımı durdurulmuyor.
+- Kaydırma düzeltmesinde TypeScript, ESLint ve Expo web export başarılı. Canlı tarayıcı/cihaz etkileşiminde uyarının giderildiği henüz doğrulanmadı. Yeni bağımlılık, migration veya ortam değişkeni gerekmiyor.
+- DNA analizinde kullanılan şarkı ve sanatçılar mevcut katalog tablolarına Spotify ID'siyle kaydediliyor; mevcut kayıtlar yeniden kullanılıyor. Gönderi ve DNA kayıtları ortak `catalog_controller.py` SQL kodunu kullanıyor. Form artık seçilen Spotify ID'lerini gönderiyor; eksik katalog kayıtları backend'de Spotify'dan doğrulanıyor.
+- `music_profile_artists` ve `music_profile_tracks` modelleri ile `e6b1937a42c0` migration'ı eklendi. İlk üç sanatçı ve şarkı, sıra bilgisiyle `music_profiles`, `artists` ve `tracks` kayıtlarına foreign key üzerinden bağlanıyor. Analiz puanları, katalog ve favoriler aynı transaction'da güncelleniyor. Profilde favoriler ve Spotify bağlantıları gösteriliyor; diğer profillerde karşılıklı takip kuralı sürüyor.
+- Favoriler için TypeScript, lint, 23 frontend testi, 7 Spotify katalog testi ve Expo web export geçti. Geçici PostgreSQL'de 5 yeni favori testi, 6 gönderi ve 12 takip/profil testi geçti. ID ile eşleştirme, katalog tekrar kullanımı, ilk üç sırası, hata halinde rollback, karşılıklı takip ve eşzamanlı güncellemeler doğrulandı. Bu testlerde Spotify/OpenAI yanıtları taklit edildi. Canlı analiz ve cihaz etkileşimi denenmedi.
+- Yeni favori migration'ı yerel DB'ye uygulandı; `alembic check` temiz. Ekip `docker compose exec backend alembic upgrade head` çalıştırmalı. Yeni bağımlılık veya ortam değişkeni yok. Eski DNA'lar puanlarını korur; favori listeleri kullanıcı DNA'sını bir kez güncellediğinde dolar.
+- Keşfet'e ortak çevre önerileri eklendi. `GET /users/suggestions` giriş yapan kullanıcının takip ettiklerinin takip ettiği hesapları, bağlantı sayısına göre sıralar; kendisini ve zaten takip ettiklerini dışlar. Mevcut `follows` tablosu kullanılır. Yeni migration, bağımlılık veya ortam değişkeni gerekmiyor.
+- Keşfet'te boş arama önerileri gösterir; kullanıcı araması korunur. Öneriler ortak bağlantı sayısıyla, sayfalama ve yenileme seçenekleriyle sunulur. Profil üzerinden takip değiştiğinde öneriler yeniden yüklenir.
+- TypeScript, lint, 21 frontend testi ve geçici PostgreSQL veritabanında 12 API testi başarılı. Öneri sıralaması, kendi hesabını/mevcut takipleri dışlama, takip sonrası yeniden hesaplama, sayfalama, yetkilendirme ve özel alanların paylaşılmaması doğrulandı. İlk TypeScript kontrolündeki liste altı bileşen tipi düzeltildi ve kontrol yeniden geçti. Cihaz/tarayıcı etkileşimi denenmedi.
+- Profil/takip listesi detaylarında alt ana menü gizlendi. Başka kullanıcının profilindeki geri oku kaydırmadan bağımsız üst başlığa taşındı; önceki ekrana dönüş mevcut ekran yığını üzerinden yapılır. TypeScript ve lint başarılı. Cihaz/tarayıcı etkileşimi denenmedi.
+- Karşılıklı takip edilen profillerde giriş yapan kullanıcıya özel **Seninle müzik uyumu** puanı eklendi. Yedi türün mutlak puan farklarının ortalaması kullanılır: `100 - 10 × ortalama fark`, en yakın tam sayıya yuvarlanır. Her iki kullanıcının tamamlanmış analizi gerekir. Hesap her profil isteğinde güncel puanlarla yapılır; ayrı bir DB kaydı, migration, bağımlılık veya ortam ayarı gerekmez.
+- Uyum için TypeScript, lint, 3 formül testi ve geçici PostgreSQL veritabanında 11 API testi başarılı. Farklı ziyaretçilerin aynı profilde farklı uyum alması, DNA eksikliği, güncel puanların hesaba yansıması ve takipten çıkınca gizlenme doğrulandı. Tarayıcı/cihaz üzerinde görsel kontrol yapılmadı.
+- Güncel origin/main bildirim değişiklikleri, yerel müzik profili çalışması korunarak birleştirildi. API cache koruması iki router için birlikte korundu; her iki geliştiricinin günlük kayıtları saklandı.
+- Mevcut migration dosyaları değiştirilmeden iki dalı bağlayan `d82e41b90c73` merge migration'ı eklendi. Veri veya tablo silmez.
+- TypeScript, ESLint ve 20 frontend testi başarılı. 72 Python dosyasının sözdizimi ve migration grafiğinin tek head olması kontrol edildi. Docker servisi çalışmadığından backend entegrasyon testleri ve veritabanına migration uygulaması çalıştırılmadı; yerel Python ortamında Alembic kurulu değil.
+- Ekip için adım: Docker başladıktan sonra `docker compose exec backend alembic upgrade head` çalıştırın. Yeni head `d82e41b90c73`. Push veya yeni commit yapılmadı.
+
 ## 2026-11-13 — erd6mtopcu0 — Kullanıcı bildirimleri
 
 - Yeni takip ve Spotify bağlantıları için uygulama içi bildirimler eklendi. Spotify bağlantısı ve bildirimler aynı veritabanı işlemiyle kaydedilir. Aynı hesabın yeniden yetkilendirilmesi ve token yenileme bildirim oluşturmaz.
 - Bildirim listesi, okunmamış sayaç, tek ve toplu okundu işlemleri oturum sahibine göre sınırlandı. Mobil sekme, profil yönlendirmesi, sayfalama ve ekran durumları eklendi.
 - Yerel migration ve Alembic şema kontrolü başarılı. 34 backend testi ayrı gruplarda, 20 frontend testi, TypeScript, ESLint, Expo web ve Android JavaScript paketleme kontrolleri başarılı. Spotify callback testleri kontrollü yanıtlarla çalıştırıldı. Android cihaz üzerinde ekran testi yapılmadı.
 - Güncellemeyi aldıktan sonra `docker compose exec backend alembic upgrade head` çalıştırın. Yeni migration `ae63b7d491c2`.
+
+## 2026-11-10 — Talha — Müzik profili oluşturma
+
+- Diğer kullanıcıların profilinde **Müzik DNA’sı** yalnız karşılıklı takip varsa ve tamamlanmış bir analiz bulunuyorsa gösteriliyor. Profil API'si iki takip yönünü aynı sorguda kontrol ediyor. Takipten çıkma sonrası gelen profil yanıtı müzik puanlarını içermez. Yeni migration veya ortam ayarı gerekmiyor.
+- TypeScript, lint ve geçici PostgreSQL'deki 9 takip/profil entegrasyon testi geçti. Karşılıklı takip, tek yönlü takip ve iki taraftan da takipten çıkma durumları doğrulandı. Cihaz etkileşimi denenmedi.
+
+- Müzik profili formunda Spotify sanatçı ve şarkı önerileri eklendi. İki karakterden sonra arama yapılır, sonuçlardan her grupta 3–5 öğe seçilir. Şarkı önerileri mevcut katalog aramasını kullanır. Yeni bağımlılık, migration veya ortam değişkeni gerekmiyor.
+- TypeScript, lint, sanatçı endpoint kaydı ve sahte katalog yanıtı kontrolü geçti. Canlı Spotify kataloğunda örnek sanatçı ve şarkı aramaları sonuç döndürdü. Tarayıcı ve cihaz etkileşimi denenmedi.
+
+- Analizin puan üretmeden bitmesi düzeltildi. Spotify listesinde en az üç farklı ad varsa modelden doğrudan yedi puan ve yorum isteniyor. Daha az veri varsa formun üstünde elle giriş mesajı gösteriliyor.
+- Düzeltme sonrası TypeScript ve lint geçti. Örnek isimlerle gerçek OpenAI çağrısı yedi geçerli puan döndürdü. Spotify controller'ının puan yazma ve yetersiz veri yolları sahte yanıtlarla doğrulandı. Gerçek Spotify hesabıyla tarayıcı testi yapılmadı.
+
+- Profildeki örnek puanların yerine kayıtlı müzik analizi gösteriliyor. Spotify hesabı bağlıysa yaklaşık son altı ayın şarkı ve sanatçı adları, elle girişte her gruptan 3–5 ad analiz ediliyor. Yedi tür puanı ve yorum doğrulandıktan sonra controller tarafından kaydediliyor. Eksik bilgi yanıtı önceki profili koruyor.
+- Ekip kurulumu için backend `.env` dosyasında `OPENAI_API_KEY` ve isteğe bağlı `OPENAI_MODEL` ayarlayın. `docker compose up --build -d backend` ve `docker compose exec backend alembic upgrade head` çalıştırın. OpenAI Python bağımlılığı ve `5c7437e84d04` migration'ı gerekir.
+- TypeScript ve lint başarılı. Geçici PostgreSQL veritabanında taklit Spotify ve OpenAI yanıtlarıyla iki analiz yolu, giriş doğrulama, kullanıcı ayrımı, kayıt, boş Spotify listesi ve önceki sonucun korunması kontrol edildi. Yerel migration ve `alembic check` başarılı. Canlı OpenAI çağrısı ve tarayıcı etkileşimi denenmedi.
 
 ## 2026-11-07 — Emir Peker — Spotify şarkı arama ve müzik gönderileri
 

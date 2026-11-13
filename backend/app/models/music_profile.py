@@ -10,6 +10,8 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     SmallInteger,
+    String,
+    Text,
     func,
 )
 from sqlalchemy.dialects.postgresql import UUID
@@ -101,6 +103,18 @@ class MusicProfile(Base):
     rb: Mapped[int] = mapped_column(
         SmallInteger,
         nullable=False,
+    )
+
+    analysis_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    analyzed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    analysis_version: Mapped[str | None] = mapped_column(
+        String(32),
+        nullable=True,
     )
 
     created_at: Mapped[datetime] = mapped_column(

@@ -5,6 +5,7 @@ from app.models.auth_rate_limit import AuthRateLimit
 from app.models.user import User
 from app.models.spotify_accounts import SpotifyAccount
 from app.models.music_profile import MusicProfile
+from app.models.music_profile_favorites import MusicProfileArtist, MusicProfileTrack
 from app.models.tracks import Track
 from app.models.artist import Artist
 from app.models.track_artist import TrackArtist
@@ -26,6 +27,8 @@ __all__ = [
     "User",
     "SpotifyAccount",
     "MusicProfile",
+    "MusicProfileArtist",
+    "MusicProfileTrack",
     "Track",
     "Artist",
     "TrackArtist",

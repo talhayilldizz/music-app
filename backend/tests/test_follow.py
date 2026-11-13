@@ -94,6 +94,138 @@ class FollowAPITests(unittest.TestCase):
             conn.execute("DELETE FROM follows")
             conn.execute("DELETE FROM spotify_oauth_states")
             conn.execute("DELETE FROM spotify_accounts")
+            conn.execute("DELETE FROM music_profiles")
+
+    def test_suggestions_rank_shared_connections_and_exclude_existing_follows(self):
+        a, b, c = (self.users[key] for key in ("a", "b", "c"))
+        path = "/users/suggestions"
+        self.assertEqual(self.client.get(path).status_code, 401)
+        self.assertEqual(self.client.get(path, headers=a["headers"]).json()["items"], [])
+
+        extra_ids = []
+        with psycopg.connect(TEST_PG_URL) as conn:
+            for label in ("d", "e"):
+                username = f"suggest_{label}_{uuid4().hex[:10]}"
+                extra_ids.append(str(conn.execute(
+                    "INSERT INTO users (username, email, password_hash) VALUES (%s, %s, %s) RETURNING id",
+                    (username, f"{username}@example.com", "unused-test-hash"),
+                ).fetchone()[0]))
+            d, e = extra_ids
+            for source, target in (
+                (a["id"], b["id"]), (a["id"], c["id"]),
+                (b["id"], a["id"]), (b["id"], d), (b["id"], e),
+                (c["id"], d), (c["id"], b["id"]), (d, e),
+            ):
+                conn.execute("INSERT INTO follows (follower_id, following_id) VALUES (%s, %s)", (source, target))
+
+        response = self.client.get(path, params={"limit": 1}, headers=a["headers"])
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.assertEqual(response.json()["next_offset"], 1)
+        first = response.json()["items"][0]
+        self.assertEqual(first["id"], d)
+        self.assertEqual(first["common_connections_count"], 2)
+        self.assertFalse(first["is_following"])
+        for private_field in ("email", "password_hash", "music_profile", "spotify_user_id"):
+            self.assertNotIn(private_field, first)
+
+        second = self.client.get(path, params={"limit": 1, "offset": 1}, headers=a["headers"]).json()
+        self.assertEqual(second["items"][0]["id"], e)
+        self.assertEqual(second["items"][0]["common_connections_count"], 1)
+        self.assertIsNone(second["next_offset"])
+
+        self.assertEqual(self.client.post(f"/users/{d}/follow", headers=a["headers"]).status_code, 204)
+        updated = self.client.get(path, headers=a["headers"]).json()["items"]
+        self.assertEqual([item["id"] for item in updated], [e])
+        self.assertEqual(updated[0]["common_connections_count"], 2)
+        self.assertEqual(self.client.post(f"/users/{e}/follow", headers=a["headers"]).status_code, 204)
+        self.assertEqual(self.client.get(path, headers=a["headers"]).json()["items"], [])
+        invalid = self.client.get(path, params={"limit": 51, "offset": -1}, headers=a["headers"])
+        self.assertEqual(invalid.status_code, 422)
+
+    def test_music_profile_requires_mutual_follow_and_hides_after_unfollow(self):
+        viewer, owner = self.users["a"], self.users["b"]
+        with psycopg.connect(TEST_PG_URL) as conn:
+            conn.execute(
+                """
+                INSERT INTO music_profiles (
+                    user_id, hip_hop, pop, rock, trap, drill, alternative_rock, rb,
+                    analysis_comment, analyzed_at
+                )
+                VALUES (%s, 8, 3, 5, 6, 4, 7, 2, 'Test yorumu', now())
+                """,
+                (owner["id"],),
+            )
+
+        profile_url = f"/users/{owner['id']}"
+        outgoing_url = f"{profile_url}/follow"
+        incoming_url = f"/users/{viewer['id']}/follow"
+
+        def music_profile():
+            response = self.client.get(profile_url, headers=viewer["headers"])
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            return response.json()["music_profile"]
+
+        self.assertIsNone(music_profile())
+        self.assertEqual(self.client.post(outgoing_url, headers=viewer["headers"]).status_code, 204)
+        self.assertIsNone(music_profile())
+        self.assertEqual(self.client.post(incoming_url, headers=owner["headers"]).status_code, 204)
+        profile = music_profile()
+        self.assertEqual(profile["scores"]["hip_hop"], 8)
+        self.assertEqual(profile["comment"], "Test yorumu")
+        self.assertEqual(self.client.delete(incoming_url, headers=owner["headers"]).status_code, 204)
+        self.assertIsNone(music_profile())
+        self.assertEqual(self.client.post(incoming_url, headers=owner["headers"]).status_code, 204)
+        self.assertEqual(self.client.delete(outgoing_url, headers=viewer["headers"]).status_code, 204)
+        self.assertIsNone(music_profile())
+
+    def test_music_compatibility_is_viewer_specific_and_requires_mutual_follow(self):
+        a, b, c = (self.users[key] for key in ("a", "b", "c"))
+
+        def save_scores(user, score):
+            with psycopg.connect(TEST_PG_URL) as conn:
+                conn.execute(
+                    """
+                    INSERT INTO music_profiles (
+                        user_id, hip_hop, pop, rock, trap, drill, alternative_rock, rb,
+                        analysis_comment, analyzed_at
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'Test yorumu', now())
+                    ON CONFLICT (user_id) DO UPDATE SET
+                        hip_hop = EXCLUDED.hip_hop, pop = EXCLUDED.pop,
+                        rock = EXCLUDED.rock, trap = EXCLUDED.trap, drill = EXCLUDED.drill,
+                        alternative_rock = EXCLUDED.alternative_rock, rb = EXCLUDED.rb
+                    """,
+                    (user["id"], *([score] * 7)),
+                )
+
+        def profile_for(viewer):
+            response = self.client.get(f"/users/{b['id']}", headers=viewer["headers"])
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            return response.json()
+
+        save_scores(b, 8)
+        for viewer in (a, c):
+            for source, target in ((viewer, b), (b, viewer)):
+                response = self.client.post(f"/users/{target['id']}/follow", headers=source["headers"])
+                self.assertEqual(response.status_code, 204, response.text)
+
+        self.assertIsNone(profile_for(a)["music_compatibility"])
+        save_scores(a, 6)
+        save_scores(c, 2)
+        self.assertEqual(profile_for(a)["music_compatibility"], 80)
+        self.assertEqual(profile_for(c)["music_compatibility"], 40)
+        self.assertEqual(profile_for(a)["music_profile"]["scores"]["pop"], 8)
+
+        # A profile update changes the computed score on the next request.
+        save_scores(b, 10)
+        self.assertEqual(profile_for(a)["music_compatibility"], 60)
+        self.assertEqual(profile_for(c)["music_compatibility"], 20)
+        response = self.client.delete(f"/users/{a['id']}/follow", headers=b["headers"])
+        self.assertEqual(response.status_code, 204, response.text)
+        self.assertIsNone(profile_for(a)["music_compatibility"])
+        self.assertIsNone(profile_for(a)["music_profile"])
 
     def test_spotify_profile_public_visibility_and_disconnect(self):
         a, b = self.users["a"], self.users["b"]

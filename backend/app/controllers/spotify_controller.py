@@ -9,6 +9,7 @@ from app.controllers.notification_controller import notify_spotify_followers
 from app.schemas.spotify_schema import (
     SpotifyAuthorizationRead,
     SpotifyConnectionRead,
+    SpotifyTopItemsRead
 )
 from app.services.spotify.crypto import (
     decrypt_spotify_token,
@@ -18,6 +19,7 @@ from app.services.spotify.oauth import (
     create_authorization_request,
     hash_oauth_state,
 )
+from app.services.spotify.top_items import get_top_items
 from app.services.spotify.profile import get_spotify_identity
 from app.services.spotify.tokens import (
     SpotifyReauthorizationRequired,
@@ -465,3 +467,15 @@ def get_valid_access_token(
     except Exception:
         connection.rollback()
         raise
+
+
+def get_spotify_top_items(
+    connection: Connection,
+    user_id: UUID,
+) -> SpotifyTopItemsRead:
+    access_token = get_valid_access_token(connection, user_id)
+
+    return SpotifyTopItemsRead(
+        artists=get_top_items(access_token, "artists"),
+        tracks=get_top_items(access_token, "tracks"),
+    )

@@ -1,5 +1,17 @@
 # Music App — ekip kurulum rehberi
 
+## Müzik profilini oluşturma
+
+Backend'in `.env` dosyasında `OPENAI_API_KEY` ve isteğe bağlı `OPENAI_MODEL` (varsayılan `gpt-4o-mini`) ayarlanır. Anahtarı Git'e eklemeyin. Proje kökünde `docker compose up --build -d backend` ve ardından `docker compose exec backend alembic upgrade head` çalıştırılır. Analiz alanlarını ekleyen migration sürümü `5c7437e84d04`.
+
+Profilde **Müzik profilimi oluştur** düğmesi bağlı Spotify hesabı varsa yaklaşık son altı ayın en fazla 10 şarkı ve 10 sanatçı adını analiz eder. Hesap bağlı değilse kullanıcı Spotify kataloğunda arama yaparak 3–5 sanatçı ve 3–5 şarkı seçer. Katalog araması mevcut Spotify uygulama kimlik bilgileriyle çalışır. Bağlı hesaplarda da **Favorilerimi seçeyim** kullanılabilir. İstek analiz için adları OpenAI'a gönderir. Doğrulanmış yedi tür puanı ve yorum, tamamlanan analizde `music_profiles` tablosuna kaydedilir.
+
+JWT ile korunan `GET /music-profile/me` kayıtlı analizi, `POST /music-profile/analyze` ise `source` alanına göre Spotify veya elle giriş analizini döndürür. Spotify analizinde gövde `{"source":"spotify"}` olur. Form seçiminde `source` değeri `manual` olur ve `favorite_artist_ids` ile `favorite_track_ids` dizileri, seçilen Spotify ID'leriyle gönderilir. İsim ve kapak bilgileri backend tarafından mevcut katalogdan okunur; eksik kayıtlar Spotify'dan doğrulanır.
+
+Başarılı DNA analizinde kullanılan şarkı/sanatçılar `tracks`, `artists` ve `track_artists` tablolarına kaydedilir. Spotify ID'si zaten varsa aynı kayıt kullanılır. `music_profile_artists` ve `music_profile_tracks` tabloları, `music_profiles.id` üzerinden ilk üç sanatçı ve ilk üç şarkıyı yerel katalog ID'lerine bağlar. Spotify sırası veya formdaki seçim sırası korunur. Puanlar, katalog ve favori bağlantıları aynı transaction'da güncellenir. Hata veya yetersiz veri eski favorileri değiştirmez.
+
+Favoriler kendi profiline, ayrıca mevcut karşılıklı takip kuralıyla diğer profillere eklenir. Yeni migration `e6b1937a42c0` için `docker compose exec backend alembic upgrade head` çalıştırın. Önceki DNA kayıtlarında favori bilgisi yoktur; kullanıcı DNA'sını bir kez güncellediğinde üçlü listeler oluşur. Test komutu `docker compose exec -e PYTHONPATH=/code backend python tests/test_music_profile_favorites.py` geçici bir PostgreSQL veritabanında çalışır, Spotify ve OpenAI çağrılarını taklit eder.
+
 ## Spotify bağlantısının diğer profillerde gösterilmesi
 
 `GET /users/{user_id}` profil yanıtı artık `spotify_connected` ve `spotify_profile_url` alanlarını içerir. Token'lar ve hesap eşleştirme kimliği bu yanıta eklenmez. Profil kartı bağlantı durumunu gösterir; Spotify'ın `/me` yanıtındaki `external_urls.spotify` adresi varsa “Spotify’da aç” düğmesi görüntülenir. Hesap eşleştirmede kullanılan `account_id` değeriyle profil URL'si üretilmez.
@@ -352,3 +364,7 @@ node --test tests/*.test.cjs
 ```
 
 Spotify HTTP testlerde mock edilir. `test_posts.py` gerçek PostgreSQL ve JWT kullanır, DB rolünde CREATEDB yetkisi gerekir. Canlı kabul kontrolünde iki farklı hesapla açıklamalı/açıklamasız paylaşım, profil görünümü, yalnız sahibin silmesi, boş arama ve Spotify erişim hatası denenmelidir.
+
+### Bildirim ve müzik profili migration birleştirmesi
+
+Bildirim (`ae63b7d491c2`) ve müzik profili (`5c7437e84d04`) migration dalları `d82e41b90c73` ile birleşir. Docker servisleri çalışırken `docker compose exec backend alembic upgrade head` komutunu uygulayın. Her iki özellik korunur; veritabanını sıfırlamayın.
