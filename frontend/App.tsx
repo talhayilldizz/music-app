@@ -4,12 +4,14 @@ import DiscoverScreen from "./src/screens/DiscoverScreen";
 import PublicProfileScreen from "./src/screens/PublicProfileScreen";
 import FollowListScreen from "./src/screens/FollowListScreen";
 import { type FollowListKind } from "./src/lib/follow";
+import NotificationsScreen from "./src/screens/NotificationsScreen";
+import { getUnreadCount } from "./src/lib/notifications";
 import HomeScreen from "./src/screens/HomeScreen";
 import ComingSoonScreen from "./src/screens/ComingSoonScreen";
 import { palette } from "./src/lib/palette";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, BackHandler, Pressable, Text, View, type GestureResponderEvent } from "react-native";
+import { Alert, AppState, BackHandler, Pressable, Text, View, type GestureResponderEvent } from "react-native";
 import { type AuthSession, type AuthUser } from "./src/lib/auth";
 import {
   SafeAreaProvider,
@@ -119,6 +121,34 @@ export default function App() {
   };
 
   const sessionToken = session?.token;
+  const [unread, setUnread] = useState(0);
+  const [notificationRevision, setNotificationRevision] = useState(0);
+  const refreshUnread = useCallback(() => setNotificationRevision((old) => old + 1), []);
+
+  useEffect(() => {
+    if (!sessionToken) return;
+    const controller = new AbortController();
+    void getUnreadCount(sessionToken, controller.signal)
+      .then(({ count }) => {
+        if (!controller.signal.aborted) setUnread(count);
+      })
+      .catch(() => {
+        // A temporary request failure keeps the last known count.
+      });
+    return () => controller.abort();
+  }, [sessionToken, activeTab, notificationRevision]);
+
+  useEffect(() => {
+    if (!sessionToken) return;
+    const timer = setInterval(refreshUnread, 30000);
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") refreshUnread();
+    });
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, [refreshUnread, sessionToken]);
   const handleProfileLoaded = useCallback((user: AuthUser) => {
     setSession((current) => current && current.token === sessionToken ? { ...current, user } : current);
   }, [sessionToken]);
@@ -135,6 +165,7 @@ export default function App() {
     setRoutes([]);
     setProfileNotice("");
     setFollowStates({});
+    setUnread(0);
     setSession(authenticated);
     setActiveTab("home");
     setIsEditing(false);
@@ -220,11 +251,19 @@ export default function App() {
                   onList={openList}
                 />
               ) : activeTab === "discover" || (activeTab === "share" && session) ? null : (
-                <ComingSoonScreen title={activeTab === "share" ? "Şarkı paylaş" : "Bildirimler"} />
+                activeTab === "notifications" && session ? (
+                  <NotificationsScreen
+                    key={session.token}
+                    token={session.token}
+                    onOpenProfile={openProfile}
+                    onUnreadChanged={refreshUnread}
+                    onSessionExpired={handleLogout}
+                  />
+                ) : <ComingSoonScreen title={activeTab === "share" ? "Şarkı paylaş" : "Bildirimler"} />
               )}
             </View>
             {!isEditing && (
-              <BottomNav activeTab={activeTab} onSelect={selectTab} />
+              <BottomNav activeTab={activeTab} onSelect={selectTab} unreadCount={session ? unread : 0} />
             )}
             {!session && !isEditing && (
               <Pressable onPress={handleLogout} accessibilityRole="button" style={{ alignItems: "center", padding: 8 }}>
