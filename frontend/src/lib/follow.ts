@@ -1,4 +1,5 @@
 import { ApiError } from "./auth";
+import type { MusicProfile } from "./musicProfile";
 
 export interface PublicUserRead {
   id: string;
@@ -12,9 +13,20 @@ export interface PublicUserProfileRead extends PublicUserRead {
   following_count: number;
   spotify_connected: boolean;
   spotify_profile_url: string | null;
+  music_profile: MusicProfile | null;
+  music_compatibility: number | null;
 }
 export type FollowListKind = "followers" | "following";
 export const PAGE_SIZE = 20;
+
+export interface SuggestedUserRead extends PublicUserRead {
+  common_connections_count: number;
+}
+
+export interface UserSuggestionsRead {
+  items: SuggestedUserRead[];
+  next_offset: number | null;
+}
 
 export async function request<T>(
   token: string,
@@ -68,6 +80,8 @@ export async function request<T>(
   }
 }
 const userPath = (id: string) => `/users/${encodeURIComponent(id)}`;
+export const getUserSuggestions = (token: string, offset: number, signal?: AbortSignal) =>
+  request<UserSuggestionsRead>(token, `/users/suggestions?limit=${PAGE_SIZE}&offset=${offset}`, "GET", signal);
 export const searchUsers = (
   token: string,
   query: string,

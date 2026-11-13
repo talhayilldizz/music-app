@@ -5,6 +5,7 @@ from unittest.mock import patch
 import httpx
 from fastapi import HTTPException
 from app.services.spotify import catalog
+from app.services.spotify import top_items
 
 
 class CatalogTests(unittest.TestCase):
@@ -78,6 +79,21 @@ class CatalogTests(unittest.TestCase):
         }
         with patch.object(catalog, "spotify_get", return_value=data):
             self.assertEqual(catalog.get_track("A" * 22).id, "A" * 22)
+
+    def test_top_catalog_keeps_ids_and_legacy_name_response(self):
+        artist = {"id": "A" * 22, "name": "Artist"}
+        track = {"id": "T" * 22, "name": "Song", "artists": [artist], "album": {"images": []}}
+        with patch.object(top_items, "_get_top_items", side_effect=[[artist, artist], [track, track]]):
+            artists, tracks = top_items.get_top_catalog_items("test-token")
+        self.assertEqual([item.id for item in artists], [artist["id"]])
+        self.assertEqual([item.id for item in tracks], [track["id"]])
+        self.assertEqual(tracks[0].artists[0].id, artist["id"])
+        with patch.object(top_items, "_get_top_items", return_value=[artist]):
+            self.assertEqual(top_items.get_top_items("test-token", "artists"), ["Artist"])
+
+    def test_top_catalog_skips_unavailable_tracks(self):
+        with patch.object(top_items, "_get_top_items", side_effect=[[], [{"is_playable": False}]]):
+            self.assertEqual(top_items.get_top_catalog_items("test-token"), ([], []))
 
 
 if __name__ == "__main__":

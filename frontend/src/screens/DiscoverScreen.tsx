@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
-import { FlatList, Text, TextInput, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { FlatList, Pressable, Text, TextInput, View } from "react-native";
 import { ApiError } from "../lib/auth";
-import { searchUsers, type PublicUserRead } from "../lib/follow";
+import { getUserSuggestions, searchUsers, type PublicUserRead } from "../lib/follow";
 import { palette } from "../lib/palette";
 import {
   SocialStatus,
@@ -9,8 +9,17 @@ import {
   socialStyles as s,
 } from "../components/SocialUI";
 
+type DiscoverUser = PublicUserRead & { common_connections_count?: number };
+interface DiscoverResult {
+  key: string;
+  items: DiscoverUser[];
+  next_offset: number | null;
+  error?: string;
+}
+
 export default function DiscoverScreen({
   token,
+  revision,
   followStates,
   onOpenProfile,
   onSessionExpired,
@@ -18,38 +27,79 @@ export default function DiscoverScreen({
   followStates: Readonly<Record<string, boolean>>;
 
   token?: string;
+  revision: number;
   onOpenProfile: (id: string) => void;
   onSessionExpired: () => void;
 }) {
   const [query, setQuery] = useState("");
-  const [users, setUsers] = useState<PublicUserRead[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [result, setResult] = useState<DiscoverResult | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [pagingKey, setPagingKey] = useState<string | null>(null);
+  const [pageError, setPageError] = useState<{ key: string; message: string } | null>(null);
+  const lifetime = useRef<AbortController | null>(null);
+  const pageInFlight = useRef(false);
   const q = query.trim();
+  const suggestions = q.length === 0;
+  const requestKey = JSON.stringify([q, suggestions ? revision : 0, attempt]);
+  const canLoad = !!token && (suggestions || q.length >= 2);
+  const current = result?.key === requestKey ? result : null;
+  const loading = canLoad && current === null;
+  const error = current?.error ?? "";
+  const users = (current?.items ?? []).filter(user => !suggestions || !followStates[user.id]);
+  const paging = pagingKey === requestKey;
+
   useEffect(() => {
     const controller = new AbortController();
-    if (!token || q.length < 2) return;
+    lifetime.current = controller;
+    if (!token || !canLoad) return;
     const timer = setTimeout(() => {
-      searchUsers(token, q, controller.signal)
-        .then((data) => {
-          if (!controller.signal.aborted) setUsers(data);
+      const fetchUsers = suggestions
+        ? getUserSuggestions(token, 0, controller.signal)
+        : searchUsers(token, q, controller.signal).then(items => ({ items, next_offset: null }));
+      fetchUsers.then((data) => {
+          if (!controller.signal.aborted) setResult({ key: requestKey, ...data });
         })
         .catch((err) => {
           if (controller.signal.aborted) return;
           if (err instanceof ApiError && err.status === 401) onSessionExpired();
           else
-            setError(err instanceof Error ? err.message : "Arama yapılamadı.");
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setLoading(false);
+            setResult({ key: requestKey, items: [], next_offset: null,
+              error: err instanceof Error ? err.message : "Kişiler yüklenemedi." });
         });
-    }, 350);
+    }, suggestions ? 0 : 350);
     return () => {
       clearTimeout(timer);
       controller.abort();
+      pageInFlight.current = false;
     };
-  }, [token, q, attempt, onSessionExpired]);
+  }, [token, q, canLoad, suggestions, requestKey, onSessionExpired]);
+
+  const loadMore = async () => {
+    const signal = lifetime.current?.signal;
+    if (!token || !signal || signal.aborted || !current
+      || current.next_offset === null || pageInFlight.current) return;
+    pageInFlight.current = true;
+    setPagingKey(requestKey);
+    setPageError(null);
+    try {
+      const data = await getUserSuggestions(token, current.next_offset, signal);
+      if (signal.aborted) return;
+      setResult(previous => {
+        if (!previous || previous.key !== requestKey) return previous;
+        const items = [...new Map([...previous.items, ...data.items].map(item => [item.id, item])).values()];
+        return { ...previous, items, next_offset: data.next_offset };
+      });
+    } catch (caught) {
+      if (signal.aborted) return;
+      if (caught instanceof ApiError && caught.status === 401) onSessionExpired();
+      else setPageError({ key: requestKey, message: caught instanceof Error ? caught.message : "Kişiler yüklenemedi." });
+    } finally {
+      if (!signal.aborted) {
+        pageInFlight.current = false;
+        setPagingKey(null);
+      }
+    }
+  };
   return (
     <View style={s.container}>
       <Text style={s.title} accessibilityRole="header">
@@ -60,14 +110,7 @@ export default function DiscoverScreen({
         placeholder="Kullanıcı adı ara (en az 2 karakter)"
         placeholderTextColor={palette.subtle}
         value={query}
-        onChangeText={(value) => {
-          setQuery(value);
-          const nextQuery = value.trim();
-          if (nextQuery === q) return;
-          setUsers([]);
-          setError("");
-          setLoading(!!token && nextQuery.length >= 2);
-        }}
+        onChangeText={setQuery}
         maxLength={30}
         autoCapitalize="none"
         autoCorrect={false}
@@ -81,27 +124,48 @@ export default function DiscoverScreen({
           marginBottom: 16,
         }}
       />
+      {suggestions && !!token && <View style={{ marginBottom: 16, gap: 6 }}>
+        <Text style={s.name}>Ortak çevrenden</Text>
+        <Text style={s.muted}>Takip ettiğin kişilerin takip ettiği hesaplar, ortak bağlantı sayısına göre sıralanır.</Text>
+        <Pressable accessibilityRole="button" disabled={loading} onPress={() => setAttempt(value => value + 1)}
+          style={{ alignSelf: "flex-start", minHeight: 44, justifyContent: "center" }}>
+          <Text style={{ color: palette.mint }}>Önerileri yenile</Text>
+        </Pressable>
+      </View>}
       <FlatList
         data={users}
         keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps="handled"
+        refreshing={loading}
+        onRefresh={canLoad ? () => setAttempt(value => value + 1) : undefined}
         renderItem={({ item }) => (
-          <UserRow user={{ ...item, is_following: followStates[item.id] ?? item.is_following }} onPress={() => onOpenProfile(item.id)} />
+          <UserRow user={{ ...item, is_following: followStates[item.id] ?? item.is_following }}
+            subtitle={suggestions && item.common_connections_count
+              ? `${item.common_connections_count} ortak bağlantı` : undefined}
+            onPress={() => onOpenProfile(item.id)} />
         )}
+        ListFooterComponent={suggestions && current?.next_offset != null ? (
+          pageError?.key === requestKey
+            ? <SocialStatus error={pageError.message} retry={() => { void loadMore(); }} />
+            : <Pressable accessibilityRole="button" disabled={paging}
+              accessibilityState={{ disabled: paging, busy: paging }}
+              onPress={() => { void loadMore(); }}
+              style={{ minHeight: 48, alignItems: "center", justifyContent: "center" }}>
+              <Text style={{ color: palette.mint }}>{paging ? "Yükleniyor…" : "Daha fazla göster"}</Text>
+            </Pressable>
+        ) : undefined}
         ListEmptyComponent={
           <SocialStatus
             loading={loading}
             error={error}
-            retry={() => {
-              setLoading(true);
-              setError("");
-              setAttempt((v) => v + 1);
-            }}
+            retry={() => setAttempt((v) => v + 1)}
             message={
               !token
                 ? "Kullanıcı aramak için giriş yap."
-                : q.length < 2
-                  ? "Arkadaşlarını kullanıcı adıyla bul."
+                : suggestions
+                  ? "Henüz ortak çevrenden öneri yok. Yeni kişileri kullanıcı adıyla arayabilirsin."
+                  : q.length < 2
+                  ? "Aramak için en az iki karakter yaz."
                   : "Kullanıcı bulunamadı."
             }
           />

@@ -12,3 +12,4 @@ python-multipart
 Pillow
 httpx>=0.28,<1
 cryptography>=46,<47
+openai

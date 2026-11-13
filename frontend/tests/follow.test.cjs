@@ -41,6 +41,16 @@ test("follow and idempotent unfollow accept empty 204", async () => {
   await api.setFollowing("t", "user-id", false);
   assert.deepEqual(methods, ["POST", "DELETE"]);
 });
+
+test("common-network recommendations preserve shared counts and page offsets", async () => {
+  const page = { items: [{ id: "candidate", common_connections_count: 3, is_following: false }], next_offset: 40 };
+  mock(async (url, options) => {
+    assert.equal(url, "https://api.example.test/users/suggestions?limit=20&offset=20");
+    assert.equal(options.headers.Authorization, "Bearer viewer-token");
+    return Response.json(page);
+  });
+  assert.deepEqual(await api.getUserSuggestions("viewer-token", 20), page);
+});
 test("profile and list preserve server fields and pagination", async () => {
   const profile = {
     id: "u",

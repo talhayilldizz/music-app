@@ -4,9 +4,12 @@ from app.core.deps import (
     DatabaseConnection,
 )
 from app.core.rate_limit import enforce_limit
+from app.schemas.post_schema import CatalogArtist
+from app.services.spotify.catalog import search_artists
 from app.schemas.spotify_schema import (
     SpotifyAuthorizationRead,
     SpotifyConnectionRead,
+    SpotifyTopItemsRead
 )
 from html import escape
 from fastapi import APIRouter, HTTPException, Query, Response
@@ -17,6 +20,7 @@ from app.controllers.spotify_controller import (
     disconnect_spotify,
     get_spotify_connection,
     start_spotify_connection,
+    get_spotify_top_items
 )
 
 
@@ -118,3 +122,23 @@ def remove_spotify_connection(
     )
 
     return Response(status_code=204)
+
+@router.get("/top-items", response_model=SpotifyTopItemsRead)
+def spotify_top_items(
+    current_user: CurrentUser,
+    connection: DatabaseConnection,
+) -> SpotifyTopItemsRead:
+    return get_spotify_top_items(
+        connection=connection,
+        user_id=current_user.id,
+    )
+
+
+@router.get("/artists/search", response_model=list[CatalogArtist])
+def spotify_artist_search(
+    current_user: CurrentUser,
+    q: str = Query(min_length=2, max_length=100),
+) -> list[CatalogArtist]:
+    enforce_limit(f"artist-search:{current_user.id}", 60, 60)
+    query = q.strip()
+    return search_artists(query, limit=6) if len(query) >= 2 else []

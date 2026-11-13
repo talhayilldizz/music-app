@@ -9,6 +9,7 @@ import { getUnreadCount } from "./src/lib/notifications";
 import HomeScreen from "./src/screens/HomeScreen";
 import ComingSoonScreen from "./src/screens/ComingSoonScreen";
 import { palette } from "./src/lib/palette";
+import { TabSwipeContext } from "./src/lib/TabSwipeContext";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, AppState, BackHandler, Pressable, Text, View, type GestureResponderEvent } from "react-native";
@@ -97,11 +98,18 @@ export default function App() {
   };
 
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const swipeBlocked = useRef(false);
+  const blockTabSwipe = useCallback(() => { swipeBlocked.current = true; }, []);
   const selectTab = (tab: MainTab) => {
     setRoutes([]);
     setActiveTab(tab);
   };
   const startSwipe = ({ nativeEvent }: GestureResponderEvent) => {
+    if (swipeBlocked.current) {
+      swipeBlocked.current = false;
+      swipeStart.current = null;
+      return;
+    }
     swipeStart.current = nativeEvent.touches.length === 1
       ? { x: nativeEvent.touches[0].pageX, y: nativeEvent.touches[0].pageY }
       : null;
@@ -189,6 +197,7 @@ export default function App() {
 
         {session || (screen === "profile-preview" && __DEV__) ? (
           <View style={{ flex: 1 }}>
+            <TabSwipeContext.Provider value={!isEditing && !route ? blockTabSwipe : undefined}>
             <View
               style={{ flex: 1 }}
               onTouchStart={!isEditing && !route ? startSwipe : undefined}
@@ -204,7 +213,7 @@ export default function App() {
               )}
               {activeTab === "discover" && (
                 <View style={{ flex: 1, display: route ? "none" : "flex" }}>
-                  <DiscoverScreen followStates={followStates} token={session?.token} onOpenProfile={openProfile} onSessionExpired={handleLogout} />
+                  <DiscoverScreen revision={socialRevision} followStates={followStates} token={session?.token} onOpenProfile={openProfile} onSessionExpired={handleLogout} />
                 </View>
               )}
               {session && routes.map((entry, index) => (
@@ -262,7 +271,8 @@ export default function App() {
                 ) : <ComingSoonScreen title={activeTab === "share" ? "Şarkı paylaş" : "Bildirimler"} />
               )}
             </View>
-            {!isEditing && (
+            </TabSwipeContext.Provider>
+            {!isEditing && !route && (
               <BottomNav activeTab={activeTab} onSelect={selectTab} unreadCount={session ? unread : 0} />
             )}
             {!session && !isEditing && (

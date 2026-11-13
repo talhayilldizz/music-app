@@ -5,7 +5,11 @@ from psycopg import Connection
 from fastapi import HTTPException
 
 from app.schemas.follow_schema import PublicUserRead, PublicUserProfileRead
+from app.schemas.follow_schema import SuggestedUserRead, UserSuggestionsRead
+from app.schemas.music_profile_schema import GenreScores, MusicProfileRead
 from app.services.spotify.profile import normalize_spotify_profile_url
+from app.services.music_compatibility import calculate_music_compatibility
+from app.controllers.music_profile_controller import MUSIC_FAVORITES_SELECT
 
 
 def search_users(
@@ -57,6 +61,47 @@ def search_users(
         PublicUserRead.model_validate(user)
         for user in users
     ]
+
+def suggest_users(
+    connection: Connection,
+    current_user_id: UUID,
+    limit: int = 20,
+    offset: int = 0,
+) -> UserSuggestionsRead:
+    """Takip edilen hesaplar üzerinden ulaşılan yeni kişileri önerir."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            WITH candidates AS (
+                SELECT second_hop.following_id AS user_id,
+                       COUNT(DISTINCT first_hop.following_id) AS common_connections_count
+                FROM follows AS first_hop
+                JOIN follows AS second_hop
+                    ON second_hop.follower_id = first_hop.following_id
+                WHERE first_hop.follower_id = %s
+                  AND second_hop.following_id <> %s
+                  AND NOT EXISTS (
+                      SELECT 1 FROM follows AS existing
+                      WHERE existing.follower_id = %s
+                        AND existing.following_id = second_hop.following_id
+                  )
+                GROUP BY second_hop.following_id
+            )
+            SELECT u.id, u.username, u.bio, u.profile_image_url,
+                   FALSE AS is_following, c.common_connections_count
+            FROM candidates AS c
+            JOIN users AS u ON u.id = c.user_id
+            ORDER BY c.common_connections_count DESC, LOWER(u.username), u.id
+            LIMIT %s OFFSET %s
+            """,
+            (current_user_id, current_user_id, current_user_id, limit + 1, offset),
+        )
+        rows = cursor.fetchall()
+    return UserSuggestionsRead(
+        items=[SuggestedUserRead.model_validate(row) for row in rows[:limit]],
+        next_offset=offset + limit if len(rows) > limit else None,
+    )
+
 
 def follow_user(
     connection: Connection,
@@ -157,18 +202,13 @@ def get_public_profile(
 
     with connection.cursor() as cursor:
         cursor.execute(
-            """
+            f"""
             SELECT
                 u.id,
                 u.username,
                 u.bio,
                 u.profile_image_url,
-                EXISTS (
-                    SELECT 1
-                    FROM follows AS f
-                    WHERE f.follower_id = %s
-                      AND f.following_id = u.id
-                ) AS is_following,
+                (outgoing.follower_id IS NOT NULL) AS is_following,
                 (
                     SELECT COUNT(*)
                     FROM follows
@@ -180,9 +220,32 @@ def get_public_profile(
                     WHERE follower_id = u.id
                 ) AS following_count,
                 (sa.user_id IS NOT NULL) AS spotify_connected,
-                sa.spotify_profile_url
+                sa.spotify_profile_url,
+                mp.hip_hop, mp.pop, mp.rock, mp.trap, mp.drill, mp.alternative_rock, mp.rb,
+                mp.analysis_comment, mp.analyzed_at,
+                mine.hip_hop AS viewer_hip_hop, mine.pop AS viewer_pop,
+                mine.rock AS viewer_rock, mine.trap AS viewer_trap,
+                mine.drill AS viewer_drill, mine.alternative_rock AS viewer_alternative_rock,
+                mine.rb AS viewer_rb,
+                {MUSIC_FAVORITES_SELECT}
             FROM users AS u
             LEFT JOIN spotify_accounts AS sa ON sa.user_id = u.id
+            LEFT JOIN follows AS outgoing
+                ON outgoing.follower_id = %s AND outgoing.following_id = u.id
+            LEFT JOIN music_profiles AS mp
+                ON mp.user_id = u.id
+                AND mp.analysis_comment IS NOT NULL
+                AND mp.analyzed_at IS NOT NULL
+                AND EXISTS (
+                    SELECT 1 FROM follows AS incoming
+                    WHERE incoming.follower_id = u.id
+                      AND incoming.following_id = outgoing.follower_id
+                )
+            LEFT JOIN music_profiles AS mine
+                ON mine.user_id = outgoing.follower_id
+                AND mp.user_id IS NOT NULL
+                AND mine.analysis_comment IS NOT NULL
+                AND mine.analyzed_at IS NOT NULL
             WHERE u.id = %s
             """,
             (current_user_id, user_id),
@@ -196,6 +259,21 @@ def get_public_profile(
         )
 
     profile["spotify_profile_url"] = normalize_spotify_profile_url(profile["spotify_profile_url"])
+    if profile["analyzed_at"] is not None:
+        profile["music_profile"] = MusicProfileRead(
+            scores=GenreScores(**{genre: profile[genre] for genre in GenreScores.model_fields}),
+            comment=profile["analysis_comment"],
+            analyzed_at=profile["analyzed_at"],
+            favorite_artists=profile["favorite_artists"],
+            favorite_tracks=profile["favorite_tracks"],
+        )
+        if profile["viewer_hip_hop"] is not None:
+            viewer_scores = GenreScores(**{
+                genre: profile[f"viewer_{genre}"] for genre in GenreScores.model_fields
+            })
+            profile["music_compatibility"] = calculate_music_compatibility(
+                viewer_scores, profile["music_profile"].scores,
+            )
     return PublicUserProfileRead.model_validate(profile)
 
 

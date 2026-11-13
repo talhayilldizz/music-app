@@ -1,4 +1,5 @@
 import ProfilePosts from "../components/posts/ProfilePosts";
+import MusicProfileSection, { MusicProfileScores } from "../components/MusicProfileSection";
 import { getPublicProfile, type FollowListKind, type PublicUserProfileRead } from "../lib/follow";
 import { BackButton, SocialStatus, SuccessNotice } from "../components/SocialUI";
 import BrandLogo from "../components/BrandLogo";
@@ -57,6 +58,8 @@ interface ProfileScreenProps {
   socialRevision?: number;
   onList?: (id: string, kind: FollowListKind) => void;
   publicSpotify?: Pick<PublicUserProfileRead, "spotify_connected" | "spotify_profile_url">;
+  publicMusicProfile?: PublicUserProfileRead["music_profile"];
+  musicCompatibility?: PublicUserProfileRead["music_compatibility"];
 }
 
 type ProfileTab = "posts" | "series" | "likes";
@@ -65,16 +68,6 @@ const TABS: { key: ProfileTab; label: string }[] = [
   { key: "posts", label: "Gönderiler" },
   { key: "series", label: "Seriler" },
   { key: "likes", label: "Beğenilenler" },
-];
-
-// Tasarım önizlemesi için örnek veriler.
-// Gerçek API bağlantısı yapıldığında kaldırılacak.
-const DEMO_GENRES = [
-  { name: "Hip-Hop", score: 9.4 },
-  { name: "Alternatif Rock", score: 8.8 },
-  { name: "Trap", score: 8.5 },
-  { name: "R&B", score: 8.0 },
-  { name: "Pop", score: 6.5 },
 ];
 
 const DEMO_BADGES = [
@@ -91,6 +84,8 @@ export default function ProfileScreen({
   postsToken, postsRevision = 0, onPostsSessionExpired,
   token, userId, socialRevision, onList,
   publicSpotify,
+  publicMusicProfile,
+  musicCompatibility,
 }: ProfileScreenProps) {
   const [postTotal, setPostTotal] = useState<number | null>(null);
   const isPublic = !!onBack;
@@ -157,23 +152,28 @@ export default function ProfileScreen({
 
   return (
     <>
+      {onBack && <View style={[styles.header, styles.publicHeader]}>
+        <BackButton onPress={onBack} />
+        <View style={styles.headerTag}>
+          <Text style={styles.headerTagText}>PROFİL</Text>
+        </View>
+      </View>}
       <ScrollView
         style={styles.container}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, isPublic && styles.publicContent]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         {/* UST BASLIK */}
-        <View style={styles.header}>
-          {onBack ? <BackButton onPress={onBack} /> : (
-            <View style={styles.brand}><BrandLogo compact /></View>
-          )}
+        {!isPublic && <View style={styles.header}>
+          <View style={styles.brand}><BrandLogo compact /></View>
 
           <View style={styles.headerTag}>
             <Text style={styles.headerTagText}>
-              {isPublic ? "PROFİL" : "PROFİLİM"}
+              PROFİLİM
             </Text>
           </View>
-        </View>
+        </View>}
 
         {/* PROFIL KARTI */}
         <View style={styles.profileCard}>
@@ -299,6 +299,24 @@ export default function ProfileScreen({
           connected={publicSpotify.spotify_connected}
           profileUrl={publicSpotify.spotify_profile_url}
         />}
+        {isPublic && publicMusicProfile && <>
+          {musicCompatibility != null && <View style={styles.compatibilityCard}>
+            <View style={styles.compatibilityHeader}>
+              <View style={styles.compatibilityCopy}>
+                <Text style={styles.sectionTitle}>Seninle müzik uyumu</Text>
+                <Text style={styles.compatibilityDescription}>Yedi müzik türündeki tercihlerinize göre</Text>
+              </View>
+              <Text style={styles.compatibilityScore}>%{musicCompatibility}</Text>
+            </View>
+            <View style={styles.compatibilityTrack}>
+              <View style={[styles.compatibilityFill, { width: `${musicCompatibility}%` }]} />
+            </View>
+          </View>}
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Müzik DNA’sı</Text>
+          </View>
+          <MusicProfileScores profile={publicMusicProfile} />
+        </>}
         {!isPublic && <>
         <SpotifyConnectionCard key={token ?? "preview"} token={token} onSessionExpired={onLogout} />
         {/* ROZETLER */}
@@ -331,34 +349,7 @@ export default function ProfileScreen({
           ))}
         </View>
 
-        {/* MUZIK TURLERI */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>
-            Müzik DNA’sı
-          </Text>
-
-          <Text style={styles.demoLabel}>
-            Örnek puanlar
-          </Text>
-        </View>
-
-        <View style={styles.genresContainer}>
-          {DEMO_GENRES.map((genre) => (
-            <View
-              key={genre.name}
-              style={styles.genreChip}
-            >
-              <Text style={styles.genreName}>
-                {genre.name}
-              </Text>
-
-              <View style={styles.genreTrack}>
-                <View style={[styles.genreFill, { width: `${genre.score * 10}%` }]} />
-              </View>
-              <Text style={styles.genreScore}>{genre.score.toFixed(1)}</Text>
-            </View>
-          ))}
-        </View>
+        <MusicProfileSection key={token ?? "preview"} token={token} onSessionExpired={onLogout} />
 
         </>}
 
@@ -586,6 +577,13 @@ export default function ProfileScreen({
 }
 
 const styles = StyleSheet.create({
+  compatibilityCard: { marginTop: 22, padding: 18, borderRadius: 18, gap: 14, backgroundColor: palette.surfaceAccent, borderWidth: 1, borderColor: palette.border },
+  compatibilityHeader: { flexDirection: "row", alignItems: "center", gap: 12 },
+  compatibilityCopy: { flex: 1, gap: 6 },
+  compatibilityDescription: { color: palette.muted, fontSize: 12, lineHeight: 18 },
+  compatibilityScore: { color: palette.mint, fontSize: 28, fontWeight: "700" },
+  compatibilityTrack: { height: 6, borderRadius: 3, backgroundColor: palette.surface, overflow: "hidden" },
+  compatibilityFill: { height: "100%", borderRadius: 3, backgroundColor: palette.mint },
   logoutFooter: { marginTop: 28 },
   logoutButton: {
     minHeight: 48,
@@ -632,6 +630,17 @@ const styles = StyleSheet.create({
   },
 
   // UST BASLIK
+  publicHeader: {
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 12,
+    marginBottom: 0,
+    width: "100%",
+    maxWidth: 600,
+    alignSelf: "center",
+    backgroundColor: palette.charcoal,
+  },
+  publicContent: { paddingTop: 0 },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -807,19 +816,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     textAlign: "center",
   },
-
-  // MUZIK TURLERI
-  genresContainer: {
-    backgroundColor: palette.surface,
-    borderRadius: 20,
-    padding: 18,
-    gap: 18,
-  },
-  genreChip: { flexDirection: "row", alignItems: "center", gap: 14 },
-  genreName: { color: palette.muted, fontSize: 12, fontWeight: "600", width: 95 },
-  genreScore: { color: palette.text, fontSize: 12, fontWeight: "700", width: 26, textAlign: "right" },
-  genreTrack: { flex: 1, height: 5, borderRadius: 3, backgroundColor: palette.surfaceAccent, overflow: "hidden" },
-  genreFill: { height: "100%", borderRadius: 3, backgroundColor: palette.mint },
 
   // GONDERI SEKMELERI
   tabs: {

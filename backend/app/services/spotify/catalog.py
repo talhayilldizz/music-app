@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 
 from app.core.config import settings
-from app.schemas.post_schema import CatalogTrack, TrackSearchRead
+from app.schemas.post_schema import CatalogArtist, CatalogTrack, TrackSearchRead
 
 _token_lock = Lock()
 _token = ""
@@ -167,3 +167,22 @@ def get_track(track_id: str) -> CatalogTrack:
             "spotify_url": f"https://open.spotify.com/track/{track_id}",
         }
     )
+
+
+def get_artist(artist_id: str) -> CatalogArtist:
+    try:
+        return CatalogArtist.model_validate(spotify_get(f"artists/{artist_id}", {}))
+    except ValidationError:
+        raise HTTPException(502, "Spotify’dan geçersiz sanatçı bilgisi alındı.") from None
+
+
+def search_artists(query: str, limit: int) -> list[CatalogArtist]:
+    data = spotify_get("search", {"q": query, "type": "artist", "limit": limit})
+    page = data.get("artists")
+    items = page.get("items") if isinstance(page, dict) else None
+    if not isinstance(items, list):
+        raise HTTPException(502, "Spotify’dan geçersiz sanatçı arama yanıtı alındı.")
+    try:
+        return [CatalogArtist.model_validate(item) for item in items if item is not None]
+    except ValidationError:
+        raise HTTPException(502, "Spotify’dan geçersiz sanatçı bilgisi alındı.") from None

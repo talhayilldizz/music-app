@@ -119,9 +119,11 @@ export function UserAvatar({
 export function UserRow({
   user,
   onPress,
+  subtitle,
 }: {
   user: PublicUserRead;
   onPress: () => void;
+  subtitle?: string;
 }) {
   return (
     <Pressable
@@ -135,6 +137,7 @@ export function UserRow({
         <Text numberOfLines={1} style={socialStyles.name}>
           @{user.username}
         </Text>
+        {!!subtitle && <Text style={socialStyles.muted}>{subtitle}</Text>}
         {!!user.bio && (
           <Text numberOfLines={2} style={socialStyles.muted}>
             {user.bio}

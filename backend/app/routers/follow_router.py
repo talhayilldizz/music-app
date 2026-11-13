@@ -9,12 +9,14 @@ from app.controllers.follow_controller import (
     list_followers,
     list_following,
     search_users,
+    suggest_users,
     unfollow_user,
 )
 from app.core.deps import CurrentUser, DatabaseConnection
 from app.schemas.follow_schema import (
     PublicUserProfileRead,
     PublicUserRead,
+    UserSuggestionsRead,
 )
 
 router = APIRouter(
@@ -38,6 +40,18 @@ def search_users_endpoint(
         query=q,
         limit=limit,
     )
+
+@router.get("/suggestions", response_model=UserSuggestionsRead)
+def suggest_users_endpoint(
+    current_user: CurrentUser,
+    connection: DatabaseConnection,
+    response: Response,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> UserSuggestionsRead:
+    response.headers["Cache-Control"] = "no-store"
+    return suggest_users(connection, current_user.id, limit, offset)
+
 
 @router.post("/{user_id}/follow", status_code=204)
 def follow_user_endpoint(
