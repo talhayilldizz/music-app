@@ -160,6 +160,14 @@ export const getPosts = (
     undefined,
     signal,
   );
+export type FeedTab = "following" | "for-you";
+export const getFeed = (
+  token: string, tab: FeedTab, offset: number, signal?: AbortSignal,
+) => request<PostPage>(
+  token, `/posts/feed?tab=${tab}&limit=20&offset=${offset}`,
+  "GET", undefined, signal,
+);
+
 export const deletePost = (token: string, postId: string) =>
   request<void>(token, `/posts/${encodeURIComponent(postId)}`, "DELETE");
 
