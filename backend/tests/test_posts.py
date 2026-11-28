@@ -95,6 +95,54 @@ class PostTests(unittest.TestCase):
         data.update(overrides)
         return self.client.post("/posts", headers=self.auth, json=data)
 
+    def test_home_feed_filters_ranking_and_pagination(self):
+        self.assertEqual(self.client.get("/posts/feed").status_code, 401)
+        for query in ("tab=invalid", "limit=0", "offset=-1"):
+            self.assertEqual(self.client.get("/posts/feed?" + query, headers=self.auth).status_code, 422)
+        with psycopg.connect(TEST_URL) as conn:
+            conn.execute("DELETE FROM follows WHERE follower_id = %s", (self.a,))
+            conn.execute("DELETE FROM comments")
+            conn.execute("DELETE FROM post_likes")
+            conn.execute("DELETE FROM posts")
+        own = self.publish().json()
+        ids = []
+        for _ in range(3):
+            response = self.client.post("/posts", headers=self.other, json={
+                "request_id": str(uuid4()), "spotify_track_id": TRACK,
+            })
+            self.assertEqual(response.status_code, 201, response.text)
+            ids.append(response.json()["id"])
+        with psycopg.connect(TEST_URL) as conn:
+            for post_id, hours in zip(ids, (1, 3, 240)):
+                conn.execute(
+                    "UPDATE posts SET created_at = now() - %s * interval '1 hour' WHERE id = %s",
+                    (hours, post_id),
+                )
+            # A comment moves the older, otherwise equally liked post above the fresh one.
+            conn.execute("INSERT INTO post_likes(post_id,user_id) VALUES (%s,%s)", (ids[1],self.a))
+            conn.execute("INSERT INTO comments(post_id,user_id,content) VALUES (%s,%s,'hello')", (ids[1],self.a))
+        # The very old post loses rank through age despite engagement.
+        following = self.client.get("/posts/feed?tab=following", headers=self.auth).json()
+        self.assertEqual(following["items"], [])
+        page = self.client.get("/posts/feed?tab=for-you&limit=1", headers=self.auth)
+        self.assertEqual(page.status_code, 200, page.text)
+        self.assertEqual(page.json()["items"][0]["id"], ids[1])
+        self.assertEqual(page.json()["total"], 3)
+        self.assertEqual(page.json()["next_offset"], 1)
+        second = self.client.get("/posts/feed?tab=for-you&limit=1&offset=1", headers=self.auth).json()
+        self.assertEqual(second["items"][0]["id"], ids[0])
+        self.assertTrue(page.json()["items"][0]["is_liked"])
+        self.assertEqual(page.json()["items"][0]["comment_count"], 1)
+        self.assertEqual(self.client.post(f"/users/{self.b}/follow", headers=self.auth).status_code, 204)
+        followed = self.client.get("/posts/feed?tab=following&limit=2", headers=self.auth).json()
+        self.assertEqual([p["id"] for p in followed["items"]], ids[:2])
+        self.assertNotIn(own["id"], [p["id"] for p in followed["items"]])
+        self.assertEqual(followed["next_offset"], 2)
+        self.assertEqual(self.client.get("/posts/feed?tab=for-you", headers=self.auth).json()["items"], [])
+        beyond = self.client.get("/posts/feed?tab=following&offset=100", headers=self.auth).json()
+        self.assertEqual(beyond["total"], 3)
+        self.assertIsNone(beyond["next_offset"])
+
     def test_search_pagination(self):
         for offset, next_offset in ((0, 1), (10, None)):
             response = self.client.get(
