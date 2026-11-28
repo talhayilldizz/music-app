@@ -3,6 +3,22 @@
 Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. Yeni kayıtlar en üste, bu açıklamanın altına yazılır. Aynı gün aynı geliştiricinin değişiklikleri tek tarih/isim başlığı altında biriktirilir; her iş için yeni başlık açılmaz. Bu günlük Git commit mesajının yerine geçmez.
 
 
+## 2026-11-28 — Emir Peker
+
+### Gönderi beğenileri ve yorumları
+
+- JWT ile beğenme, beğeniyi geri alma, yorumları sayfalı listeleme, yorum ekleme ve kendi yorumunu silme işlemleri eklendi. Profil gönderileri gerçek beğeni ve yorum sayıları ile oturum sahibinin beğeni durumunu döndürüyor. Tekrar ve eşzamanlı beğeni istekleri tek kayıt oluşturuyor.
+- Ortak `PostCard`, kendi profilinde ve diğer profillerde kullanılıyor. Yorumlar 20’şer yükleniyor. Kırpılmış yorumlar 1–500 karakter olmalı. Silme onayı yalnız yorumun yazarına sunuluyor. README dosyalarına API sözleşmesi ve ekip entegrasyon noktaları eklendi.
+- Geçici PostgreSQL’de 12 gönderi ve etkileşim, 12 takip ve bildirim, 11 oturum güvenliği, 5 müzik profili, 10 Spotify ve 3 müzik uyumu testi geçti. `alembic check` şema farkı bulmadı. Psycopg kapanış uyarısının Alembic’in test kurulumu sırasında SQLAlchemy havuzunda bıraktığı bağlantıdan geldiği, API çağrısı yapılmadan da doğrulandı.
+- TypeScript, ESLint, 27 frontend testi ve Expo web export geçti. Tarayıcıda gerçek API ile beğeni ve geri alma, yorum sayfalama, yorum ekleme, kendi yorumunu silme ve sayaç güncellemeleri doğrulandı. iOS ve Android cihazlarında test yapılmadı.
+- Kullanıcı, beğeni ve yorum için manuel web kabul testlerinin tamamını başarıyla tamamladığını bildirdi.
+- Ekip mevcut `e6b1937a42c0` şemasıyla backend’i çalıştırıp Expo’yu yenileyebilir. Yeni migration, bağımlılık veya ortam değişkeni yok.
+
+### Müzik DNA’sı favori seçimi
+
+- Sanatçı ve şarkı listelerinde beş seçim yapıldığında ilgili arama alanı ve öneriler kaldırılıyor. Bir seçim kaldırıldığında boş arama alanı yeniden açılıyor. Arama kapandığında bekleyen istek iptal ediliyor.
+- TypeScript, ESLint, 27 frontend testi, 12 gönderi API testi, Expo web export ve `git diff --check` tekrar geçti. Web önizlemesinde temsili Spotify sonuçlarıyla iki liste için 5/5 ve 4/5 geçişleri, önerilerin kapanması ve kapatılan aramanın eski sonuçlarının geri gelmemesi doğrulandı.
+
 ## 2026-11-13 — Talha — Bildirim ve müzik profili birleştirmesi
 
 - Profil favorileri sanatçı ve albüm kartlarıyla yatay kaydırmalı gösteriliyor; önceki/sonraki okları ve Spotify bağlantıları eklendi. Web'de iç içe ScrollView dokunma çakışmasını gidermek için favoriler tarayıcının overflow alanını kullanıyor; mobilde native ScrollView korunuyor. Favorilerde başlayan dokunma ana menü sekmelerini değiştirmiyor; olay yayılımı durdurulmuyor.

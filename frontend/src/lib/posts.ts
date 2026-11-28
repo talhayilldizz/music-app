@@ -8,7 +8,35 @@ export interface CatalogTrack {
   spotify_url: string;
   artists: { id: string; name: string }[];
 }
-export interface MusicPost {
+export interface PostEngagement {
+  like_count: number;
+  comment_count: number;
+  is_liked: boolean;
+}
+
+export interface PostComment {
+  id: string;
+  user_id: string;
+  username: string;
+  profile_image_url: string | null;
+  content: string;
+  created_at: string;
+}
+
+export interface CommentPage {
+  items: PostComment[];
+  next_offset: number | null;
+  engagement: PostEngagement;
+}
+
+export interface CommentCreated {
+  comment: PostComment;
+  engagement: PostEngagement;
+}
+
+export const COMMENT_LIMIT = 500;
+
+export interface MusicPost extends PostEngagement {
   id: string;
   user_id: string;
   username: string;
@@ -63,7 +91,11 @@ async function request<T>(
         response.status === 401
           ? "Oturumun sona erdi. Tekrar giriş yap."
           : response.status === 422
-            ? "Şarkıyı ve açıklama uzunluğunu kontrol et."
+            ? path.endsWith("/comments") && method === "POST"
+              ? `Yorum 1–${COMMENT_LIMIT} karakter olmalı.`
+              : path === "/posts" && method === "POST"
+                ? "Şarkıyı ve açıklama uzunluğunu kontrol et."
+                : "Gönderi bilgileri geçersiz."
             : typeof data?.detail === "string"
               ? data.detail
               : "İşlem tamamlanamadı. Tekrar dene.",
@@ -75,7 +107,7 @@ async function request<T>(
     if (signal?.aborted || error instanceof ApiError) throw error;
     throw new Error(
       controller.signal.aborted
-        ? "Yanıt gecikti. Aynı paylaşımı güvenle tekrar deneyebilirsin."
+        ? "Sunucu yanıtı gecikti. Tekrar dene."
         : "Bağlantı kurulamadı. Tekrar dene.",
     );
   } finally {
@@ -130,6 +162,23 @@ export const getPosts = (
   );
 export const deletePost = (token: string, postId: string) =>
   request<void>(token, `/posts/${encodeURIComponent(postId)}`, "DELETE");
+
+const postPath = (id: string) => `/posts/${encodeURIComponent(id)}`;
+
+export const setPostLike = (token: string, postId: string, liked: boolean, signal?: AbortSignal) =>
+  request<PostEngagement>(token, `${postPath(postId)}/like`, liked ? "PUT" : "DELETE", undefined, signal);
+
+export const getPostComments = (token: string, postId: string, offset: number, signal?: AbortSignal) =>
+  request<CommentPage>(token, `${postPath(postId)}/comments?limit=20&offset=${offset}`, "GET", undefined, signal);
+
+export const createPostComment = (token: string, postId: string, content: string, requestId: string, signal?: AbortSignal) =>
+  request<CommentCreated>(token, `${postPath(postId)}/comments`, "POST", {
+    content: content.trim(),
+    request_id: requestId,
+  }, signal);
+
+export const deletePostComment = (token: string, postId: string, commentId: string, signal?: AbortSignal) =>
+  request<PostEngagement>(token, `${postPath(postId)}/comments/${encodeURIComponent(commentId)}`, "DELETE", undefined, signal);
 
 // This identifier only deduplicates retries. Authorization always comes from JWT.
 export function newRequestId(): string {

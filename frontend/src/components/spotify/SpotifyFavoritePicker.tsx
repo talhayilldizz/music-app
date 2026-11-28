@@ -11,19 +11,41 @@ export interface FavoriteOption {
   detail?: string;
 }
 
-export default function SpotifyFavoritePicker({ kind, token, selected, onChange, disabled, onSessionExpired }: {
+interface PickerProps {
   kind: "artist" | "track";
   token: string;
   selected: FavoriteOption[];
   onChange: (items: FavoriteOption[]) => void;
   disabled: boolean;
   onSessionExpired?: () => void;
-}) {
+}
+
+export default function SpotifyFavoritePicker(props: PickerProps) {
+  const { kind, selected, onChange, disabled } = props;
+
+  return (
+    <View style={styles.group}>
+      <Text style={styles.label}>{kind === "artist" ? "Favori sanatçılar" : "Favori şarkılar"} · {selected.length}/5</Text>
+      {selected.map(item => (
+        <Pressable key={item.id} accessibilityRole="button"
+          accessibilityLabel={`${item.name} seçimini kaldır`} disabled={disabled}
+          onPress={() => onChange(selected.filter(option => option.id !== item.id))}
+          style={styles.selected}>
+          <Text style={styles.label} numberOfLines={1}>{item.name}</Text>
+          <Text style={styles.copy}>Kaldır</Text>
+        </Pressable>
+      ))}
+      {selected.length < 5 && <FavoriteSearch {...props} />}
+    </View>
+  );
+}
+
+function FavoriteSearch({ kind, token, selected, onChange, disabled, onSessionExpired }: PickerProps) {
   const [text, setText] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ query: string; options: FavoriteOption[]; error?: string } | null>(null);
   const query = text.trim();
-  const canSearch = query.length >= 2 && selected.length < 5 && !disabled;
+  const canSearch = query.length >= 2 && !disabled;
   const current = result?.query === query ? result : null;
   const options = current?.options.filter(option => !selected.some(item => item.id === option.id)) ?? [];
   const isArtist = kind === "artist";
@@ -58,21 +80,11 @@ export default function SpotifyFavoritePicker({ kind, token, selected, onChange,
   }, [attempt, canSearch, kind, onSessionExpired, query, token]);
 
   return (
-    <View style={styles.group}>
-      <Text style={styles.label}>{isArtist ? "Favori sanatçılar" : "Favori şarkılar"} · {selected.length}/5</Text>
-      {selected.map(item => (
-        <Pressable key={item.id} accessibilityRole="button"
-          accessibilityLabel={`${item.name} seçimini kaldır`} disabled={disabled}
-          onPress={() => onChange(selected.filter(option => option.id !== item.id))}
-          style={styles.selected}>
-          <Text style={styles.label} numberOfLines={1}>{item.name}</Text>
-          <Text style={styles.copy}>Kaldır</Text>
-        </Pressable>
-      ))}
+    <>
       <TextInput accessibilityLabel={isArtist ? "Spotify’da sanatçı ara" : "Spotify’da şarkı ara"}
         placeholder={isArtist ? "Örn. Ati" : "Şarkı adı yaz"}
         placeholderTextColor={palette.subtle} value={text} onChangeText={setText}
-        editable={!disabled && selected.length < 5} maxLength={100} style={styles.input} />
+        editable={!disabled} maxLength={100} style={styles.input} />
       {canSearch && (!current
         ? <ActivityIndicator color={palette.mint} accessibilityLabel="Spotify önerileri aranıyor" />
         : current.error
@@ -96,7 +108,7 @@ export default function SpotifyFavoritePicker({ kind, token, selected, onChange,
               </Pressable>
             ))}
           </View> : <Text style={styles.copy}>Eklenebilecek sonuç bulunamadı.</Text>)}
-    </View>
+    </>
   );
 }
 

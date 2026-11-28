@@ -218,6 +218,140 @@ class PostTests(unittest.TestCase):
                 1,
             )
 
+    def post_url(self):
+        response = self.publish()
+        self.assertEqual(response.status_code, 201, response.text)
+        post = response.json()
+        self.assert_engagement(post, 0, 0, False)
+        return f"/posts/{post['id']}"
+
+    def assert_engagement(self, state, likes, comments, liked):
+        self.assertEqual(
+            (state["like_count"], state["comment_count"], state["is_liked"]),
+            (likes, comments, liked),
+        )
+
+    def test_likes_are_idempotent_and_viewer_specific(self):
+        url = self.post_url()
+        like = url + "/like"
+        self.assert_engagement(self.client.delete(like, headers=self.auth).json(), 0, 0, False)
+        for _ in range(2):
+            response = self.client.put(like, headers=self.other)
+            self.assertEqual(response.status_code, 200)
+            self.assert_engagement(response.json(), 1, 0, True)
+        post_id = url.split("/")[-1]
+        for headers, liked in ((self.auth, False), (self.other, True)):
+            items = self.client.get(f"/users/{self.a}/posts", headers=headers).json()["items"]
+            post = next(post for post in items if post["id"] == post_id)
+            self.assert_engagement(post, 1, 0, liked)
+        self.assert_engagement(self.client.put(like, headers=self.auth).json(), 2, 0, True)
+        for _ in range(2):
+            self.assert_engagement(self.client.delete(like, headers=self.other).json(), 1, 0, False)
+        self.assert_engagement(self.client.delete(like, headers=self.auth).json(), 0, 0, False)
+
+    def test_concurrent_likes_and_comments_with_same_key(self):
+        url = self.post_url()
+        body = {"content": "Bir kez", "request_id": str(uuid4())}
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            likes = list(pool.map(lambda _: self.client.put(url + "/like", headers=self.auth), range(4)))
+            comments = list(pool.map(
+                lambda _: self.client.post(url + "/comments", headers=self.other, json=body),
+                range(4),
+            ))
+        self.assertEqual([like.status_code for like in likes], [200] * 4)
+        for like in likes:
+            self.assert_engagement(like.json(), 1, 0, True)
+        self.assertEqual([comment.status_code for comment in comments], [201] * 4)
+        self.assertEqual({comment.json()["comment"]["id"] for comment in comments}, {body["request_id"]})
+        for comment in comments:
+            self.assert_engagement(comment.json()["engagement"], 1, 1, False)
+        body["content"] = "Farklı yorum"
+        self.assertEqual(self.client.post(url + "/comments", headers=self.other, json=body).status_code, 409)
+
+    def test_comment_validation_safe_fields_and_ownership(self):
+        comments = self.post_url() + "/comments"
+        for invalid in ("", " 	 ", "x" * 501, "nul\x00"):
+            response = self.client.post(comments, headers=self.other, json={"content": invalid})
+            self.assertEqual(response.status_code, 422)
+        self.assertEqual(self.client.post(
+            comments, headers=self.other, json={"content": "hello", "user_id": self.a}
+        ).status_code, 422)
+        response = self.client.post(comments, headers=self.other, json={"content": "  İlk yorum  "})
+        self.assertEqual(response.status_code, 201, response.text)
+        comment = response.json()["comment"]
+        self.assertEqual(comment["content"], "İlk yorum")
+        self.assertEqual(comment["user_id"], self.b)
+        self.assertEqual(set(comment), {"id", "user_id", "username", "profile_image_url", "content", "created_at"})
+        endpoint = f"{comments}/{comment['id']}"
+        self.assertEqual(self.client.delete(endpoint, headers=self.auth).status_code, 403)
+        self.assertEqual(self.client.get(comments, headers=self.auth).json()["items"], [comment])
+        result = self.client.delete(endpoint, headers=self.other)
+        self.assertEqual(result.status_code, 200)
+        self.assert_engagement(result.json(), 0, 0, False)
+        self.assertEqual(self.client.delete(endpoint, headers=self.other).status_code, 404)
+        self.assertEqual(self.client.get(comments, headers=self.auth).json()["items"], [])
+
+    def test_comment_pagination_counts_and_post_deletion(self):
+        url = self.post_url()
+        post_id = url.split("/")[-1]
+        path = url + "/comments"
+        self.assertEqual(self.client.put(url + "/like", headers=self.auth).status_code, 200)
+        self.assertEqual(self.client.put(url + "/like", headers=self.other).status_code, 200)
+        ids = []
+        for content in ("ilk", "ikinci", "üçüncü"):
+            result = self.client.post(path, headers=self.other, json={"content": content})
+            self.assertEqual(result.status_code, 201, result.text)
+            ids.append(result.json()["comment"]["id"])
+        with psycopg.connect(TEST_URL) as db:
+            db.execute("UPDATE comments SET created_at = '2026-01-01T00:00:00Z' WHERE post_id = %s", (post_id,))
+        first = self.client.get(path + "?limit=2", headers=self.auth).json()
+        second = self.client.get(path + f"?limit=2&offset={first['next_offset']}", headers=self.auth).json()
+        self.assertEqual(first["next_offset"], 2)
+        self.assertIsNone(second["next_offset"])
+        self.assertEqual([item["id"] for item in first["items"] + second["items"]], sorted(ids, reverse=True))
+        self.assert_engagement(first["engagement"], 2, 3, True)
+        for headers in (self.auth, self.other):
+            notifications = self.client.get("/notifications", headers=headers)
+            self.assertEqual(notifications.json()["items"], [])
+        post = next(p for p in self.client.get(f"/users/{self.a}/posts", headers=self.other).json()["items"] if p["id"] == post_id)
+        self.assert_engagement(post, 2, 3, True)
+        self.assertEqual(self.client.delete(url, headers=self.auth).status_code, 204)
+        self.assertEqual(self.client.get(path, headers=self.other).status_code, 404)
+        with psycopg.connect(TEST_URL) as db:
+            for table in ("post_likes", "comments"):
+                self.assertEqual(db.execute(
+                    sql.SQL("SELECT count(*) FROM {} WHERE post_id = %s").format(sql.Identifier(table)),
+                    (post_id,),
+                ).fetchone()[0], 0)
+
+    def test_engagement_auth_missing_and_invalid_ids(self):
+        for method, suffix, kwargs in (
+            ("put", "/like", {}),
+            ("delete", "/like", {}),
+            ("get", "/comments", {}),
+            ("post", "/comments", {"json": {"content": "Yorum"}}),
+            ("delete", f"/comments/{uuid4()}", {}),
+        ):
+            call = getattr(self.client, method)
+            path = f"/posts/{uuid4()}{suffix}"
+            self.assertEqual(call(path, **kwargs).status_code, 401)
+            self.assertEqual(call(path, headers=self.auth, **kwargs).status_code, 404)
+            self.assertEqual(call(f"/posts/not-a-uuid{suffix}", headers=self.auth, **kwargs).status_code, 422)
+        path = self.post_url() + "/comments"
+        for query in ("limit=0", "limit=51", "offset=-1"):
+            self.assertEqual(self.client.get(path + "?" + query, headers=self.auth).status_code, 422)
+        self.assertEqual(self.client.delete(path + "/invalid", headers=self.auth).status_code, 422)
+        self.assertEqual(self.client.delete(path + f"/{uuid4()}", headers=self.auth).status_code, 404)
+
+    def test_web_can_send_like_preflight(self):
+        response = self.client.options(f"/posts/{uuid4()}/like", headers={
+            "Origin": "http://localhost:8081",
+            "Access-Control-Request-Method": "PUT",
+            "Access-Control-Request-Headers": "authorization",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("PUT", response.headers["access-control-allow-methods"])
+
 
 if __name__ == "__main__":
     with psycopg.connect(ADMIN, autocommit=True) as connection:
