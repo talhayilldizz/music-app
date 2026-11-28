@@ -96,3 +96,65 @@ test("search cancellation aborts fetch", async () => {
   controller.abort();
   await assert.rejects(promise);
 });
+
+test("like and unlike return authoritative engagement with JWT", async () => {
+  const methods = [];
+  mock(async (url, options) => {
+    assert.equal(url, "https://api.example.test/posts/post/like");
+    assert.equal(options.headers.Authorization, "Bearer jwt");
+    methods.push(options.method);
+    const liked = options.method === "PUT";
+    return Response.json({ like_count: liked ? 3 : 2, comment_count: 4, is_liked: liked });
+  });
+  assert.deepEqual(await api.setPostLike("jwt", "post", true), {
+    like_count: 3, comment_count: 4, is_liked: true,
+  });
+  assert.equal((await api.setPostLike("jwt", "post", false)).is_liked, false);
+  assert.deepEqual(methods, ["PUT", "DELETE"]);
+});
+
+test("comments use pagination, trimmed text and the caller's retry ID", async () => {
+  const payload = { content: "Merhaba", request_id: "request" };
+  const engagement = { like_count: 2, comment_count: 1, is_liked: true };
+  mock(async (url, options) => {
+    assert.equal(options.headers.Authorization, "Bearer jwt");
+    if (options.method === "DELETE") {
+      assert.equal(url, "https://api.example.test/posts/post/comments/comment");
+      return Response.json({ ...engagement, comment_count: 0 });
+    }
+    if (options.method === "POST") {
+      assert.equal(url, "https://api.example.test/posts/post/comments");
+      assert.equal(options.headers["Content-Type"], "application/json");
+      assert.deepEqual(JSON.parse(options.body), payload);
+      return Response.json({ comment: { id: "comment" }, engagement }, { status: 201 });
+    }
+    assert.equal(url, "https://api.example.test/posts/post/comments?limit=20&offset=20");
+    return Response.json({ items: [], next_offset: null, engagement });
+  });
+  assert.deepEqual((await api.getPostComments("jwt", "post", 20)).engagement, engagement);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    assert.equal((await api.createPostComment("jwt", "post", "  Merhaba  ", "request")).comment.id, "comment");
+  }
+  assert.equal((await api.deletePostComment("jwt", "post", "comment")).comment_count, 0);
+});
+
+test("comment errors preserve auth, ownership and validation status", async () => {
+  for (const status of [401, 403, 404, 422]) {
+    mock(async () => Response.json({ detail: "error" }, { status }));
+    await assert.rejects(
+      api.createPostComment("jwt", "post", "comment", "request"),
+      (error) => error instanceof ApiError && error.status === status
+        && (status !== 422 || error.message.includes("500")),
+    );
+  }
+});
+
+test("closing comments can cancel the pending page request", async () => {
+  const controller = new AbortController();
+  mock((_url, options) => new Promise((_resolve, reject) => {
+    options.signal.addEventListener("abort", () => reject(new Error("cancelled")));
+  }));
+  const page = api.getPostComments("jwt", "post", 0, controller.signal);
+  controller.abort();
+  await assert.rejects(page, /cancelled/);
+});

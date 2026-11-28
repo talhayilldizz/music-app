@@ -125,6 +125,7 @@ export default function PublicProfileScreen({
       }}
       userId={userId}
       postsToken={token}
+      postsViewerId={currentUserId}
       postsRevision={postsRevision}
       onPostsSessionExpired={onSessionExpired}
       publicSpotify={profile}

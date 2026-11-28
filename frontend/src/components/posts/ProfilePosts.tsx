@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
 import { ApiError } from "../../lib/auth";
-import { deletePost, getPosts, type MusicPost } from "../../lib/posts";
+import { deletePost, getPosts, type MusicPost, type PostEngagement } from "../../lib/posts";
 import { palette } from "../../lib/palette";
 import { SocialButton, SocialStatus, socialStyles as s } from "../SocialUI";
-import TrackCard from "./TrackCard";
+import PostCard from "./PostCard";
 
 export default function ProfilePosts({
   token,
   userId,
+  viewerId,
   own,
   revision,
   onSessionExpired,
@@ -16,6 +17,7 @@ export default function ProfilePosts({
 }: {
   token: string;
   userId: string;
+  viewerId: string;
   own: boolean;
   revision: number;
   onSessionExpired: () => void;
@@ -35,6 +37,12 @@ export default function ProfilePosts({
   const busy = useRef(false);
   const deleteBusy = useRef(false);
   const offset = useRef(0);
+  const engagementRevision = useRef(0);
+  const engagementUpdates = useRef(new Map<string, { revision: number; state: PostEngagement }>());
+  const updateEngagement = useCallback((postId: string, state: PostEngagement) => {
+    engagementUpdates.current.set(postId, { revision: ++engagementRevision.current, state });
+    setPosts((items) => items.map((post) => post.id === postId ? { ...post, ...state } : post));
+  }, []);
   const load = useCallback(
     (reset = false) => {
       if (busy.current && !reset) return;
@@ -47,15 +55,21 @@ export default function ProfilePosts({
       busy.current = true;
       setLoading(true);
       setError("");
+      const requestRevision = engagementRevision.current;
       getPosts(token, userId, offset.current, abort.signal)
         .then((page) => {
           if (abort.signal.aborted) return;
+          // Preserve engagement responses that arrived after this page request began.
+          const incoming = page.items.map((post) => {
+            const update = engagementUpdates.current.get(post.id);
+            return update && update.revision > requestRevision ? { ...post, ...update.state } : post;
+          });
           setPosts((old) =>
             reset
-              ? page.items
+              ? incoming
               : [
                   ...old,
-                  ...page.items.filter(
+                  ...incoming.filter(
                     (post) => !old.some((item) => item.id === post.id),
                   ),
                 ],
@@ -136,57 +150,19 @@ export default function ProfilePosts({
         </Pressable>
       </View>
       {posts.map((post) => (
-        <View
+        <PostCard
           key={post.id}
-          style={{
-            padding: 18,
-            gap: 14,
-            borderWidth: 1,
-            borderColor: palette.border,
-            borderRadius: 18,
-            backgroundColor: palette.surface,
-          }}
-        >
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 8,
-            }}
-          >
-            <View style={{ flex: 1 }}>
-              <Text style={s.name}>@{post.username}</Text>
-              <Text style={[s.muted, { fontSize: 11 }]}>
-                {new Date(post.created_at).toLocaleString("tr-TR")}
-              </Text>
-            </View>
-            {own && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${post.track.title} gönderisini sil`}
-                disabled={deleting}
-                onPress={() => {
-                  setDeleteError("");
-                  setSelected(post.id);
-                }}
-                style={{
-                  minHeight: 44,
-                  paddingHorizontal: 12,
-                  justifyContent: "center",
-                }}
-              >
-                <Text style={{ color: palette.error }}>Sil</Text>
-              </Pressable>
-            )}
-          </View>
-          <TrackCard track={post.track} />
-          {!!post.caption && (
-            <Text style={{ color: palette.text, lineHeight: 23 }}>
-              {post.caption}
-            </Text>
-          )}
-        </View>
+          post={post}
+          token={token}
+          viewerId={viewerId}
+          onSessionExpired={onSessionExpired}
+          onEngagementChange={updateEngagement}
+          deleting={deleting}
+          onDelete={own ? () => {
+            setDeleteError("");
+            setSelected(post.id);
+          } : undefined}
+        />
       ))}
       {!posts.length && !loading && !error && (
         <SocialStatus

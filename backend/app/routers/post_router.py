@@ -4,8 +4,26 @@ from fastapi import APIRouter, Query, Response
 
 from app.core.deps import CurrentUser, DatabaseConnection
 from app.core.rate_limit import enforce_limit
-from app.controllers.post_controller import create_post, delete_post, list_posts
-from app.schemas.post_schema import PostCreate, PostPage, PostRead, TrackSearchRead
+from app.controllers.post_controller import (
+    create_comment,
+    create_post,
+    delete_comment,
+    delete_post,
+    like_post,
+    list_comments,
+    list_posts,
+    unlike_post,
+)
+from app.schemas.post_schema import (
+    CommentCreate,
+    CommentCreated,
+    CommentPage,
+    PostCreate,
+    PostEngagement,
+    PostPage,
+    PostRead,
+    TrackSearchRead,
+)
 from app.services.spotify.catalog import search_tracks
 
 router = APIRouter(tags=["Müzik gönderileri"])
@@ -40,10 +58,46 @@ def profile_posts(
     limit: int = Query(default=20, ge=1, le=50),
     offset: int = Query(default=0, ge=0),
 ):
-    return list_posts(connection, user_id, limit, offset)
+    return list_posts(connection, user_id, current_user.id, limit, offset)
 
 
 @router.delete("/posts/{post_id}", status_code=204)
 def remove(post_id: UUID, current_user: CurrentUser, connection: DatabaseConnection):
     delete_post(connection, current_user.id, post_id)
     return Response(status_code=204)
+
+
+@router.put("/posts/{post_id}/like", response_model=PostEngagement)
+def add_like(post_id: UUID, current_user: CurrentUser, connection: DatabaseConnection):
+    return like_post(connection, current_user.id, post_id)
+
+
+@router.delete("/posts/{post_id}/like", response_model=PostEngagement)
+def remove_like(post_id: UUID, current_user: CurrentUser, connection: DatabaseConnection):
+    return unlike_post(connection, current_user.id, post_id)
+
+
+@router.get("/posts/{post_id}/comments", response_model=CommentPage)
+def comments(
+    post_id: UUID,
+    current_user: CurrentUser,
+    connection: DatabaseConnection,
+    limit: int = Query(default=20, ge=1, le=50),
+    offset: int = Query(default=0, ge=0, le=2_147_483_647),
+):
+    return list_comments(connection, current_user.id, post_id, limit, offset)
+
+
+@router.post("/posts/{post_id}/comments", response_model=CommentCreated, status_code=201)
+def add_comment(
+    post_id: UUID, data: CommentCreate, current_user: CurrentUser, connection: DatabaseConnection
+):
+    enforce_limit(key=f"comment-create:{current_user.id}", limit=30, window_seconds=60)
+    return create_comment(connection, current_user.id, post_id, data)
+
+
+@router.delete("/posts/{post_id}/comments/{comment_id}", response_model=PostEngagement)
+def remove_comment(
+    post_id: UUID, comment_id: UUID, current_user: CurrentUser, connection: DatabaseConnection
+):
+    return delete_comment(connection, current_user.id, post_id, comment_id)

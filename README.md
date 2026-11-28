@@ -365,6 +365,24 @@ node --test tests/*.test.cjs
 
 Spotify HTTP testlerde mock edilir. `test_posts.py` gerçek PostgreSQL ve JWT kullanır, DB rolünde CREATEDB yetkisi gerekir. Canlı kabul kontrolünde iki farklı hesapla açıklamalı/açıklamasız paylaşım, profil görünümü, yalnız sahibin silmesi, boş arama ve Spotify erişim hatası denenmelidir.
 
+### Gönderi beğenileri ve yorumları
+
+`POST /posts` yanıtı ve `GET /users/{user_id}/posts` listesindeki her gönderi `like_count`, `comment_count` ve `is_liked` alanlarını döndürür. `is_liked`, JWT’deki kullanıcının beğeni durumudur. Aynı alanlar aşağıdaki sözleşmede `engagement` olarak geçer.
+
+| Endpoint | İstek ve başarı yanıtı |
+| --- | --- |
+| `PUT /posts/{post_id}/like` | 200, engagement. Tekrarlamak sayacı artırmaz. |
+| `DELETE /posts/{post_id}/like` | 200, engagement. Beğeni yoksa durum aynı kalır. |
+| `GET /posts/{post_id}/comments?limit=20&offset=0` | 200, `{items, next_offset, engagement}`. Sınır 1–50, sıra `created_at DESC, id DESC`. |
+| `POST /posts/{post_id}/comments` | `{content, request_id?}` → 201, `{comment, engagement}`. |
+| `DELETE /posts/{post_id}/comments/{comment_id}` | 200, engagement. Yalnız yorumun yazarı silebilir. |
+
+Her uç uygulamanın Bearer JWT’sini kullanır. Yorum metni kırpıldıktan sonra 1–500 karakter olmalıdır. İsteğe bağlı `request_id` bir UUID’dir. Aynı gönderi, yazar, kimlik ve içerikle yeniden deneme aynı yorumu döndürür. Aynı kimliğin başka bir yorum için kullanılması 409 döndürür. Yorum kaydı `id`, `user_id`, `username`, `profile_image_url`, `content` ve `created_at` alanlarını içerir. Oturum yoksa 401, başkasının yorumunu silme isteğinde 403, eksik gönderi veya yorumda 404, geçersiz UUID veya istek gövdesinde 422 döner.
+
+Profil ve akış kartları frontend’deki ortak `PostCard` bileşenini kullanabilir. Bildirim entegrasyonu için backend’de `post_controller.py` içindeki `like_post`, `unlike_post`, `create_comment` ve `delete_comment` işlemleri hazırdır. Yeni bir beğeniyi tekrar istekten ayırmak için `like_post` içindeki `INSERT` sonrasında `cursor.rowcount == 1` kontrol edilebilir. `create_comment` aynı ayrımı mevcut `inserted` sonucuyla yapar.
+
+Mevcut `e6b1937a42c0` şeması yeterlidir. Proje kökünde `docker compose up -d backend` ile backend’i başlatın ve Expo’yu yenileyin. Çalışan geliştirme servisi kodu otomatik yeniden yükler. Yeni migration, paket veya ortam değişkeni gerekmez. `docker compose run --rm --no-deps -T backend python tests/test_posts.py` beğeni ve yorum senaryolarını ayrı geçici PostgreSQL veritabanında çalıştırır.
+
 ### Bildirim ve müzik profili migration birleştirmesi
 
 Bildirim (`ae63b7d491c2`) ve müzik profili (`5c7437e84d04`) migration dalları `d82e41b90c73` ile birleşir. Docker servisleri çalışırken `docker compose exec backend alembic upgrade head` komutunu uygulayın. Her iki özellik korunur; veritabanını sıfırlamayın.

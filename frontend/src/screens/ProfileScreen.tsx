@@ -52,6 +52,7 @@ interface ProfileScreenProps {
   onProfileLoaded?: (user: AuthUser) => void;
   token?: string;
   postsToken?: string;
+  postsViewerId?: string;
   postsRevision?: number;
   onPostsSessionExpired?: () => void;
   userId?: string;
@@ -81,7 +82,7 @@ export default function ProfileScreen({
   onEdit, onBack, action, notice, listsDisabled,
   onLogout,
   onProfileLoaded,
-  postsToken, postsRevision = 0, onPostsSessionExpired,
+  postsToken, postsViewerId, postsRevision = 0, onPostsSessionExpired,
   token, userId, socialRevision, onList,
   publicSpotify,
   publicMusicProfile,
@@ -384,7 +385,7 @@ export default function ProfileScreen({
 
         {/* GONDERILER */}
         {activeTab === "posts" && ((token || postsToken) && userId ? (
-          <ProfilePosts token={(token || postsToken)!} userId={userId} own={!isPublic} revision={postsRevision}
+          <ProfilePosts token={(token || postsToken)!} userId={userId} viewerId={postsViewerId ?? userId} own={!isPublic} revision={postsRevision}
             onSessionExpired={(onLogout || onPostsSessionExpired)!} onTotal={setPostTotal} />
         ) : (profile.posts.length === 0 ? (
             <View style={styles.emptyState}>
