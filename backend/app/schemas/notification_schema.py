@@ -10,7 +10,7 @@ class NotificationRead(BaseModel):
     actor_id: UUID
     username: str
     profile_image_url: str | None
-    type: Literal["follow", "spotify_connected", "post_like", "post_comment"]
+    type: Literal["follow", "spotify_connected", "post_like", "post_comment", "song_request", "song_message"]
     created_at: datetime
     read_at: datetime | None
 

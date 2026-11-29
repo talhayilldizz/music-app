@@ -3,6 +3,23 @@
 Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. Yeni kayıtlar en üste, bu açıklamanın altına yazılır. Aynı gün aynı geliştiricinin değişiklikleri tek tarih/isim başlığı altında biriktirilir; her iş için yeni başlık açılmaz. Bu günlük Git commit mesajının yerine geçmez.
 
 
+## 2026-11-29 — Emir Peker
+
+### Şarkı mesajı gönderme ve sohbet geçmişi
+
+- Herkese açık profilden Spotify şarkısı gönderme, ana sayfaya Mesajlar girişi, gelen istekleri kabul veya reddetme ve sayfalı sohbet geçmişi eklendi. Karşılıklı takipte veya daha önce kabul edilmiş bir istek varsa şarkı doğrudan gönderiliyor. Diğer gönderimler alıcıya bekleyen istek olarak ulaşıyor.
+- Kabul edilen şarkı mevcut `song_messages` tablosuna sohbet mesajı olarak yazılıyor. JWT, sohbet geçmişini iki katılımcıyla ve istek kararını alıcıyla sınırlandırıyor. Gönderim kimliği aynı işlemin tekrarında ikinci kayıt oluşmasını önlüyor. Bekleyen istekler `song_message_requests` tablosunda tutuluyor.
+- Geçici PostgreSQL’de 6 mesaj entegrasyon testi ve 12 takip/bildirim testi geçti. Gönderi regresyonunda 13 testin 12’si geçti. Tek başarısız test, bildirimleri boş bekleyen `test_comment_pagination_counts_and_post_deletion` senaryosu. Aynı sonuç mesaj geliştirmelerinin öncesindeki `7333af2` sürümünde tekrarlandı.
+- TypeScript, ESLint, 31 frontend testi ve Expo web export geçti. İki geçici hesap ve temsili Spotify yanıtlarıyla tarayıcıda mesaj isteği, kabul, şarkıyla yanıt ve sohbet listesi doğrulandı. Canlı Spotify kataloğunda örnek arama sonuç verdi. Gerçek hesaplarla uçtan uca kabul ve fiziksel mobil cihaz testi yapılmadı.
+- `f3b2a7936e14`, mesaj istekleri (`2e31d85c907a`) ve rozet kataloğu (`62ed4e7a19f0`) migration’larını birleştiriyor. Yerel veritabanında tek migration ucu ve üç rozet kaydı doğrulandı. `alembic check` şema farkı bulmadı. Birleşmeden sonra 6 mesaj entegrasyon testi, TypeScript, ESLint ve 31 frontend testi tekrar geçti. Ekip proje kökünden `docker compose exec backend alembic upgrade head` çalıştırmalı. Yeni bağımlılık veya ortam değişkeni gerekmiyor.
+- Başarılı şarkı gönderimi 1,6 saniyelik bir onay gösteriyor. Profilden başlatılan akış aynı profile, sohbet içindeki gönderim ise sohbet geçmişine dönüyor. Ana sayfadaki Mesajlar düğmesi bekleyen istek sayısını gösteriyor. Şarkı isteği bildirimi Gelen isteklere açılıyor. Kabul ve ret bekleyen sayısını düşürüyor.
+- `39d13a1d08ec` migration’ı yerelde uygulandı. Daha önce bekleyen isteklerin bildirime eklendiği ve `alembic check` sonucunun temiz olduğu doğrulandı. Ekip aynı `alembic upgrade head` komutunu kullanabilir.
+- Son düzeltmelerden sonra 7 mesaj entegrasyon testi, 12 takip ve bildirim testi, 32 frontend testi, TypeScript, ESLint ve Expo web export geçti. İki geçici hesapla tarayıcıda kısa onay, profile dönüş, iki sayaç, bildirimden Gelen isteklere geçiş ve ret sonrası sayaç güncellemesi doğrulandı.
+- Doğrudan gönderilen şarkılar alıcıya bildirim oluşturuyor. Ana sayfadaki Mesajlar sayacı bekleyen istekleri ve okunmamış şarkı mesajlarını topluyor. Sohbet satırında yeni mesaj sayısı görünüyor. Şarkı bildirimine dokununca sohbet açılıyor ve yüklenen mesajlar okundu sayılıyor.
+- `27df19ab436e` migration’ı yerel PostgreSQL’e uygulandı. Okunma geçmişi bulunmayan önceki doğrudan gönderiler bir kez okunmamış olarak gösteriliyor ve Bildirimler’e ekleniyor. `alembic check` şema farkı bulmadı. Ekip proje kökünden `docker compose exec backend alembic upgrade head` çalıştırmalı.
+- 8 mesaj entegrasyon testi, 12 takip ve bildirim testi, 33 frontend testi, TypeScript, ESLint ve Expo web export geçti. İki geçici hesapla tarayıcıda önceki şarkının yeni olarak görünmesi, yeni gönderimin alıcının açık ana sayfasındaki iki sayaca yansıması, bildirimden sohbete geçiş ve sohbet açıldıktan sonra sayaçların temizlenmesi doğrulandı. Fiziksel mobil cihazda denenmedi.
+- Sonraki iş olarak kayıt ekranındaki şifre gücü tahmininin ardışık sayıları değerlendirmesi not edildi.
+
 ## 2026-11-29 — Talha Yıldız
 
 ### Gönderi etkileşim bildirimleri

@@ -1,0 +1,234 @@
+"""Song chat integration tests against a disposable PostgreSQL database."""
+
+import os
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
+from uuid import uuid4
+
+import psycopg
+from alembic import command
+from fastapi import HTTPException
+from psycopg import sql
+
+import test_follow as fixtures
+
+
+class MessageTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        fixtures.FollowAPITests.setUpClass.__func__(cls)
+
+    def setUp(self):
+        with psycopg.connect(fixtures.TEST_PG_URL) as db:
+            db.execute("DELETE FROM song_message_requests")
+            db.execute("DELETE FROM song_messages")
+            db.execute("DELETE FROM notifications")
+            db.execute("DELETE FROM follows")
+            db.execute("DELETE FROM auth_rate_limits")
+
+        def get_track(track_id):
+            from app.schemas.post_schema import CatalogTrack
+
+            if track_id == "Z" * 22:
+                raise HTTPException(404, "Şarkı bulunamadı.")
+            return CatalogTrack(
+                id=track_id, title=f"Track {track_id[0]}", album_name=None, cover_image_url=None,
+                spotify_url=f"https://open.spotify.com/track/{track_id}",
+                artists=[{"id": "A" * 22, "name": "Artist"}],
+            )
+
+        catalog = patch("app.controllers.message_controller.get_track", side_effect=get_track)
+        self.spotify = catalog.start()
+        self.addCleanup(catalog.stop)
+
+    def api(self, user, method, path, **kwargs):
+        return self.client.request(method, f"/messages{path}", headers=self.users[user]["headers"], **kwargs)
+
+    def draft(self, receiver, track="B"):
+        return {"request_id": str(uuid4()), "receiver_id": self.users[receiver]["id"], "spotify_track_id": track * 22}
+
+    def inbox(self, user, path=""):
+        response = self.api(user, "GET", path)
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()["items"]
+
+    def history_path(self, peer):
+        return f"/with/{self.users[peer]['id']}"
+
+    def follow(self, follower, followed):
+        response = self.client.post(f"/users/{self.users[followed]['id']}/follow", headers=self.users[follower]["headers"])
+        self.assertEqual(response.status_code, 204, response.text)
+
+    def test_mutual_follow_sends_directly_and_retry_reuses_message(self):
+        self.follow("a", "b")
+        self.follow("b", "a")
+        draft = self.draft("b")
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            responses = list(pool.map(lambda _: self.api("a", "POST", "", json=draft), range(3)))
+        for response in responses:
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json(), {"id": draft["request_id"], "status": "sent"})
+        self.spotify.assert_called_once_with("B" * 22)
+        self.assertEqual(self.inbox("b", "/requests"), [])
+        for user, peer in (("a", "b"), ("b", "a")):
+            items = self.inbox(user, self.history_path(peer))
+            self.assertEqual([item["id"] for item in items], [draft["request_id"]])
+        self.assertEqual(self.api("c", "POST", "", json=draft).status_code, 409)
+
+    def test_pending_is_private_and_acceptance_opens_bidirectional_history(self):
+        self.follow("a", "b")
+        draft = self.draft("b")
+        request_id = draft["request_id"]
+        decision = f"/requests/{request_id}"
+        self.assertEqual(self.api("a", "POST", "", json=draft).json()["status"], "pending")
+        self.assertEqual(self.api("a", "POST", "", json=draft).json()["status"], "pending")
+        self.assertEqual(self.api("a", "POST", "", json=self.draft("b", "C")).status_code, 409)
+        self.assertEqual(self.inbox("a", "/requests"), [])
+        self.assertEqual(self.inbox("c", "/requests"), [])
+        self.assertEqual(self.inbox("a", self.history_path("b")), [])
+        self.assertEqual(self.inbox("b"), [])
+        self.assertEqual([row["id"] for row in self.inbox("b", "/requests")], [request_id])
+        payload = {"status": "accepted"}
+        for user in ("a", "c"):
+            self.assertEqual(self.api(user, "PATCH", decision, json=payload).status_code, 404)
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            accepted = list(pool.map(lambda _: self.api("b", "PATCH", decision, json=payload), range(3)))
+        self.assertEqual([response.status_code for response in accepted], [200, 200, 200])
+        self.assertEqual(self.api("a", "POST", "", json=draft).json()["status"], "accepted")
+        self.assertEqual(self.inbox("b", "/requests"), [])
+        self.assertEqual([row["id"] for row in self.inbox("b", self.history_path("a"))], [request_id])
+        answer = self.api("b", "POST", "", json=self.draft("a", "C"))
+        self.assertEqual(answer.json()["status"], "sent")
+        self.assertEqual([row["track"]["title"] for row in self.inbox("a", self.history_path("b"))], ["Track C", "Track B"])
+
+    def test_rejection_never_creates_a_message(self):
+        draft = self.draft("b")
+        self.assertEqual(self.api("a", "POST", "", json=draft).json()["status"], "pending")
+        path = f"/requests/{draft['request_id']}"
+        for _ in range(2):
+            self.assertEqual(self.api("b", "PATCH", path, json={"status": "rejected"}).json()["status"], "rejected")
+        self.assertEqual(self.api("b", "PATCH", path, json={"status": "accepted"}).status_code, 409)
+        self.assertEqual(self.api("a", "POST", "", json=draft).json()["status"], "rejected")
+        self.assertEqual(self.inbox("b", self.history_path("a")), [])
+        self.assertEqual(self.inbox("b"), [])
+
+    def test_concurrent_distinct_requests_only_add_one_pending(self):
+        drafts = [self.draft("b") for _ in range(4)]
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            responses = list(pool.map(lambda draft: self.api("a", "POST", "", json=draft), drafts))
+        self.assertEqual(sorted(response.status_code for response in responses), [200, 409, 409, 409])
+        self.assertEqual(len(self.inbox("b", "/requests")), 1)
+
+    def test_song_request_notifications_and_pending_count_follow_request_lifecycle(self):
+        def notifications(user, path="", method="GET"):
+            return self.client.request(method, f"/notifications{path}", headers=self.users[user]["headers"])
+
+        def pending(user):
+            response = self.api(user, "GET", "/requests/count")
+            self.assertEqual(response.status_code, 200, response.text)
+            return response.json()["count"]
+
+        first, second = self.draft("b"), self.draft("b", "C")
+        for user, draft in (("a", first), ("a", first), ("c", second)):
+            self.assertEqual(self.api(user, "POST", "", json=draft).json()["status"], "pending")
+        self.assertEqual([pending(user) for user in ("a", "b", "c")], [0, 2, 0])
+        rows = notifications("b").json()["items"]
+        self.assertEqual([row["type"] for row in rows], ["song_request", "song_request"])
+        self.assertEqual({row["actor_id"] for row in rows}, {self.users["a"]["id"], self.users["c"]["id"]})
+        self.assertEqual(notifications("a").json()["items"], [])
+        self.assertEqual(notifications("b", "/unread-count").json()["count"], 2)
+        first_notification = next(row for row in rows if row["actor_id"] == self.users["a"]["id"])
+        self.assertEqual(notifications("b", f"/{first_notification['id']}/read", "PATCH").status_code, 204)
+        self.assertEqual(pending("b"), 2)
+        self.assertEqual(notifications("b", "/unread-count").json()["count"], 1)
+
+        for draft, status, remaining in ((second, "rejected", 1), (first, "accepted", 0)):
+            response = self.api("b", "PATCH", f"/requests/{draft['request_id']}", json={"status": status})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(pending("b"), remaining)
+        self.assertEqual(notifications("b", "/unread-count").json()["count"], 0)
+        self.assertEqual(self.api("a", "POST", "", json=self.draft("b")).json()["status"], "sent")
+        self.assertEqual([row["type"] for row in notifications("b").json()["items"]], [
+            "song_message", "song_request", "song_request",
+        ])
+
+    def test_direct_song_notification_and_unread_count_use_a_private_read_boundary(self):
+        self.follow("a", "b")
+        self.follow("b", "a")
+        first, last = self.draft("b"), self.draft("b", "C")
+        for draft in (first, first, last):
+            self.assertEqual(self.api("a", "POST", "", json=draft).json()["status"], "sent")
+        self.assertEqual(self.api("b", "GET", "/counts").json(), {"pending_requests": 0, "unread_messages": 2})
+        self.assertEqual(self.api("a", "GET", "/counts").json()["unread_messages"], 0)
+        self.assertEqual(self.inbox("b")[0]["unread_count"], 2)
+        self.assertEqual(self.inbox("a")[0]["unread_count"], 0)
+
+        headers = self.users["b"]["headers"]
+        def unread_notifications():
+            rows = self.client.get("/notifications", headers=headers).json()["items"]
+            return [row["type"] for row in rows if row["read_at"] is None and row["type"] == "song_message"]
+
+        self.assertEqual(unread_notifications(), ["song_message", "song_message"])
+        first_boundary = {"through": first["request_id"]}
+        self.assertEqual(self.api("c", "PATCH", self.history_path("a") + "/read", json=first_boundary).status_code, 404)
+        self.assertEqual(self.api("a", "PATCH", self.history_path("b") + "/read", json=first_boundary).status_code, 204)
+        read_path = self.history_path("a") + "/read"
+        self.assertEqual(self.api("b", "GET", self.history_path("a")).status_code, 200)
+        self.assertEqual(self.api("b", "GET", "/counts").json()["unread_messages"], 2)
+        for _ in range(2):
+            self.assertEqual(self.api("b", "PATCH", read_path, json=first_boundary).status_code, 204)
+        self.assertEqual(self.inbox("b")[0]["unread_count"], 1)
+        self.assertEqual(unread_notifications(), ["song_message"])
+        self.assertEqual(self.api("b", "PATCH", read_path, json={"through": last["request_id"]}).status_code, 204)
+        self.assertEqual(self.api("b", "GET", "/counts").json()["unread_messages"], 0)
+        self.assertEqual(self.inbox("b")[0]["unread_count"], 0)
+        self.assertEqual(unread_notifications(), [])
+
+    def test_recency_history_cursor_and_cross_pair_access(self):
+        for peer in ("b", "c"):
+            self.follow("a", peer)
+            self.follow(peer, "a")
+        first, middle, latest = self.draft("b", "B"), self.draft("c", "C"), self.draft("b", "D")
+        for draft in (first, middle, latest):
+            self.assertEqual(self.api("a", "POST", "", json=draft).status_code, 200)
+        self.assertEqual([row["peer"]["id"] for row in self.inbox("a")], [self.users["b"]["id"], self.users["c"]["id"]])
+        page = self.api("b", "GET", self.history_path("a") + "?limit=1").json()
+        self.assertEqual(page["next_before"], latest["request_id"])
+        tail = self.api("b", "GET", self.history_path("a") + f"?limit=1&before={page['next_before']}").json()
+        self.assertEqual(tail["items"][0]["id"], first["request_id"])
+        self.assertIsNone(tail["next_before"])
+        self.assertEqual(self.api("c", "GET", self.history_path("a") + f"?before={page['next_before']}").status_code, 404)
+        self.assertEqual(self.inbox("c", self.history_path("b")), [])
+
+    def test_auth_validation_and_unavailable_track(self):
+        draft = self.draft("b", "Z")
+        for method, path, extras in (
+            ("GET", "", {}), ("GET", "/requests", {}), ("GET", "/requests/count", {}), ("GET", "/counts", {}),
+            ("GET", self.history_path("b"), {}),
+            ("PATCH", self.history_path("b") + "/read", {"json": {"through": str(uuid4())}}),
+            ("POST", "", {"json": draft}), ("PATCH", f"/requests/{uuid4()}", {"json": {"status": "accepted"}}),
+        ):
+            self.assertEqual(self.client.request(method, f"/messages{path}", **extras).status_code, 401)
+        self.assertEqual(self.api("a", "POST", "", json=self.draft("a")).status_code, 422)
+        self.assertEqual(self.api("a", "GET", "/with/bad").status_code, 422)
+        self.assertEqual(self.api("a", "GET", "?limit=51").status_code, 422)
+        self.assertEqual(self.api("a", "POST", "", json=draft).status_code, 404)
+        self.assertEqual(self.inbox("b", "/requests"), [])
+        self.assertEqual(self.inbox("b"), [])
+
+
+if __name__ == "__main__":
+    with psycopg.connect(fixtures.ADMIN_URL, autocommit=True) as admin:
+        admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(fixtures.DB_NAME)))
+    try:
+        os.environ["DATABASE_URL"] = fixtures.TEST_URL
+        command.upgrade(fixtures.migration_config(), "head")
+        result = unittest.main(exit=False, verbosity=2).result
+    finally:
+        from app.database.session import engine
+
+        engine.dispose()
+        with psycopg.connect(fixtures.ADMIN_URL, autocommit=True) as admin:
+            admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(fixtures.DB_NAME)))
+    raise SystemExit(0 if result.wasSuccessful() else 1)

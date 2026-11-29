@@ -8,6 +8,9 @@ import NotificationsScreen from "./src/screens/NotificationsScreen";
 import { getUnreadCount } from "./src/lib/notifications";
 import HomeScreen from "./src/screens/HomeScreen";
 import ComingSoonScreen from "./src/screens/ComingSoonScreen";
+import MessagesScreen from "./src/screens/MessagesScreen";
+import ChatScreen from "./src/screens/ChatScreen";
+import { getMessageCounts, type ChatUser, type MessageSection } from "./src/lib/messages";
 import { palette } from "./src/lib/palette";
 import { TabSwipeContext } from "./src/lib/TabSwipeContext";
 
@@ -30,7 +33,11 @@ import EditProfileScreen, {
 import LoginScreen from "./src/screens/LoginScreen";
 import RegisterScreen from "./src/screens/RegisterScreen";
 
-type SocialRoute = { kind: "profile"; userId: string } | { kind: "list"; userId: string; list: FollowListKind };
+type SocialRoute =
+  | { kind: "profile"; userId: string }
+  | { kind: "list"; userId: string; list: FollowListKind }
+  | { kind: "messages"; section: MessageSection }
+  | { kind: "chat"; peer: ChatUser; compose: boolean };
 type AppScreen = "login" | "register" | "profile-preview";
 
 const initialProfile: EditProfileValues = {
@@ -47,7 +54,9 @@ export default function App() {
   const route = routes[routes.length - 1];
   const openProfile = (userId: string) => setRoutes(old => [...old, { kind: "profile", userId }]);
   const openList = (userId: string, list: FollowListKind) => setRoutes(old => [...old, { kind: "list", userId, list }]);
-  const goBack = () => setRoutes(old => old.slice(0, -1));
+  const openMessages = (section: MessageSection) => setRoutes(old => [...old, { kind: "messages", section }]);
+  const openChat = (peer: ChatUser, compose = false) => setRoutes(old => [...old, { kind: "chat", peer, compose }]);
+  const goBack = useCallback(() => setRoutes(old => old.slice(0, -1)), []);
   useEffect(() => {
     if (!routes.length) return;
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -130,6 +139,8 @@ export default function App() {
 
   const sessionToken = session?.token;
   const [unread, setUnread] = useState(0);
+  const [pendingRequests, setPendingRequests] = useState(0);
+  const [unreadMessages, setUnreadMessages] = useState(0);
   const [notificationRevision, setNotificationRevision] = useState(0);
   const refreshUnread = useCallback(() => setNotificationRevision((old) => old + 1), []);
 
@@ -143,12 +154,22 @@ export default function App() {
       .catch(() => {
         // A temporary request failure keeps the last known count.
       });
+    void getMessageCounts(sessionToken, controller.signal)
+      .then(({ pending_requests, unread_messages }) => {
+        if (!controller.signal.aborted) {
+          setPendingRequests(pending_requests);
+          setUnreadMessages(unread_messages);
+        }
+      })
+      .catch(() => {
+        // A temporary request failure keeps the last known count.
+      });
     return () => controller.abort();
   }, [sessionToken, activeTab, notificationRevision]);
 
   useEffect(() => {
     if (!sessionToken) return;
-    const timer = setInterval(refreshUnread, 30000);
+    const timer = setInterval(refreshUnread, 10000);
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") refreshUnread();
     });
@@ -174,6 +195,8 @@ export default function App() {
     setProfileNotice("");
     setFollowStates({});
     setUnread(0);
+    setPendingRequests(0);
+    setUnreadMessages(0);
     setSession(authenticated);
     setActiveTab("home");
     setIsEditing(false);
@@ -224,18 +247,25 @@ export default function App() {
                     viewerId={session?.user.id}
                     onOpenProfile={openProfile}
                     onSessionExpired={handleLogout}
+                    pendingRequests={pendingRequests}
+                    unreadMessages={unreadMessages}
+                    onOpenMessages={session ? () => openMessages(!unreadMessages && pendingRequests ? "requests" : "chats") : undefined}
                   />
                 </View>
               )}
               {session && routes.map((entry, index) => (
                 <View key={index} style={{ flex: 1, display: index === routes.length - 1 ? "flex" : "none" }}>
                   {entry.kind === "profile" ? (
-                    <PublicProfileScreen postsRevision={postsRevision} token={session.token} userId={entry.userId} currentUserId={session.user.id} onBack={goBack} onList={openList} onChanged={(updated) => {
+                    <PublicProfileScreen postsRevision={postsRevision} token={session.token} userId={entry.userId} currentUserId={session.user.id} onBack={goBack} onList={openList} onSendSong={(peer) => openChat(peer, true)} onChanged={(updated) => {
                       setFollowStates(old => ({ ...old, [updated.id]: updated.is_following }));
                       setSocialRevision(v => v + 1);
                     }} onSessionExpired={handleLogout} />
-                  ) : (
+                  ) : entry.kind === "list" ? (
                     <FollowListScreen revision={entry.userId === session.user.id && entry.list === "following" ? socialRevision : 0} followStates={followStates} ownFollowing={entry.userId === session.user.id && entry.list === "following"} token={session.token} userId={entry.userId} kind={entry.list} onBack={goBack} onOpenProfile={openProfile} onSessionExpired={handleLogout} />
+                  ) : entry.kind === "messages" ? (
+                    <MessagesScreen token={session.token} viewerId={session.user.id} active={index === routes.length - 1} initialSection={entry.section} pendingRequests={pendingRequests} unreadMessages={unreadMessages} onBack={goBack} onOpenChat={openChat} onRequestsChanged={refreshUnread} onSessionExpired={handleLogout} />
+                  ) : (
+                    <ChatScreen token={session.token} viewerId={session.user.id} peer={entry.peer} startComposing={entry.compose} unreadMessages={unreadMessages} onBack={goBack} onMessagesRead={refreshUnread} onSessionExpired={handleLogout} />
                   )}
                 </View>
               ))}
@@ -274,6 +304,8 @@ export default function App() {
                     key={session.token}
                     token={session.token}
                     onOpenProfile={openProfile}
+                    onOpenSongRequests={() => openMessages("requests")}
+                    onOpenSongChat={openChat}
                     onUnreadChanged={refreshUnread}
                     onSessionExpired={handleLogout}
                   />

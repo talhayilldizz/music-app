@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -36,6 +36,10 @@ class SongMessage(Base):
             "sent_at",
         ),
         Index("ix_song_messages_track_id", "track_id"),
+        Index(
+            "ix_song_messages_receiver_unread", "receiver_id", "sender_id",
+            postgresql_where=text("read_at IS NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -67,6 +71,8 @@ class SongMessage(Base):
         nullable=False,
         server_default=func.now(),
     )
+
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     sender: Mapped[User] = relationship(
         back_populates="sent_messages",

@@ -9,23 +9,28 @@ import {
   type Notification,
 } from "../lib/notifications";
 import { palette } from "../lib/palette";
+import type { ChatUser } from "../lib/messages";
 
 const notificationMessages: Record<Notification["type"], string> = {
   follow: "seni takip etti.",
   spotify_connected: "Spotify hesabını bağladı.",
   post_like: "gönderini beğendi.",
   post_comment: "gönderine yorum yaptı.",
+  song_request: "sana bir şarkı isteği gönderdi.",
+  song_message: "sana bir şarkı gönderdi.",
 };
 
 type Props = {
   token: string;
   onOpenProfile: (id: string) => void;
+  onOpenSongRequests: () => void;
+  onOpenSongChat: (peer: ChatUser) => void;
   onUnreadChanged: () => void;
   onSessionExpired: () => void;
 };
 
 export default function NotificationsScreen({
-  token, onOpenProfile, onUnreadChanged, onSessionExpired,
+  token, onOpenProfile, onOpenSongRequests, onOpenSongChat, onUnreadChanged, onSessionExpired,
 }: Props) {
   const [items, setItems] = useState<Notification[]>([]);
   const [nextOffset, setNextOffset] = useState<number | null>(null);
@@ -89,7 +94,11 @@ export default function NotificationsScreen({
           await markNotificationRead(token, item.id);
           onUnreadChanged();
         }
-        onOpenProfile(item.actor_id);
+        if (item.type === "song_request") onOpenSongRequests();
+        else if (item.type === "song_message") {
+          onOpenSongChat({ id: item.actor_id, username: item.username, profile_image_url: item.profile_image_url });
+        }
+        else onOpenProfile(item.actor_id);
       } else {
         await markAllNotificationsRead(token);
         const readAt = new Date().toISOString();
