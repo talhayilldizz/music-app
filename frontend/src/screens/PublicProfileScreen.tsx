@@ -3,6 +3,7 @@ import { palette } from "../lib/palette";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { ApiError } from "../lib/auth";
+import type { ChatUser } from "../lib/messages";
 import {
   getPublicProfile,
   setFollowing,
@@ -22,6 +23,7 @@ export default function PublicProfileScreen({
   currentUserId,
   onBack,
   onList,
+  onSendSong,
   onChanged,
   onSessionExpired,
 }: {
@@ -31,6 +33,7 @@ export default function PublicProfileScreen({
   currentUserId: string;
   onBack: () => void;
   onList: (id: string, kind: FollowListKind) => void;
+  onSendSong: (peer: ChatUser) => void;
   onChanged: (profile: PublicUserProfileRead) => void;
   onSessionExpired: () => void;
 }) {
@@ -138,6 +141,7 @@ export default function PublicProfileScreen({
       action={error || loading ? (
         <SocialStatus loading={loading} error={error} retry={retry} />
       ) : userId !== currentUserId && (
+        <View style={styles.actions}>
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ disabled: saving, busy: saving }}
@@ -153,12 +157,22 @@ export default function PublicProfileScreen({
             {saving ? "İşleniyor…" : following ? "Takipten Çık" : "Takip Et"}
           </Text>
         </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => onSendSong(profile)}
+          style={({ pressed }) => [styles.follow, styles.following, pressed && { opacity: 0.7 }]}
+        >
+          <Text style={styles.songLabel}>Şarkı gönder</Text>
+        </Pressable>
+        </View>
       )}
     />
   );
 }
 
 const styles = StyleSheet.create({
+  actions: { gap: 8, flexDirection: "row", flexWrap: "wrap" },
+  songLabel: { color: palette.accent, fontSize: 14, fontWeight: "700" },
   follow: { minHeight: 44, paddingHorizontal: 20, borderRadius: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: palette.accent, borderWidth: 1, borderColor: palette.accent },
   following: { backgroundColor: palette.surfaceAccent, borderColor: palette.accent },
   label: { color: palette.charcoal, fontSize: 14, fontWeight: "700" },

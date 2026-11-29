@@ -78,6 +78,30 @@ def mark_all_read(connection: Connection, recipient_id: UUID) -> None:
         )
 
 
+def notify_song_event(
+    cursor: Cursor, sender: UUID, receiver: UUID, event_id: UUID,
+    notification_type: Literal["song_request", "song_message"],
+) -> None:
+    cursor.execute(
+        """
+        INSERT INTO notifications (recipient_id, actor_id, type, event_id)
+        VALUES (%s, %s, %s, %s)
+        ON CONFLICT (recipient_id, type, event_id) DO NOTHING
+        """,
+        (receiver, sender, notification_type, event_id),
+    )
+
+
+def mark_song_request_read(cursor: Cursor, receiver: UUID, request_id: UUID) -> None:
+    cursor.execute(
+        """
+        UPDATE notifications SET read_at = now()
+        WHERE recipient_id = %s AND type = 'song_request' AND event_id = %s AND read_at IS NULL
+        """,
+        (receiver, request_id),
+    )
+
+
 def notify_post_owner(
     cursor: Cursor,
     post_id: UUID,

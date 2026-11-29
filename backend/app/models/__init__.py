@@ -15,6 +15,7 @@ from app.models.post import Post
 from app.models.post_like import PostLike
 from app.models.comment import Comment
 from app.models.song_message import SongMessage
+from app.models.song_message_request import SongMessageRequest
 from app.models.streak import Streak
 from app.models.daily_exchange import DailyExchange
 from app.models.badges import Badge
@@ -38,6 +39,7 @@ __all__ = [
     "PostLike",
     "Comment",
     "SongMessage",
+    "SongMessageRequest",
     "Streak",
     "DailyExchange",
     "Badge",

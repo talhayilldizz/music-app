@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@react-native-vector-icons/ionicons";
 import PostCard from "../components/posts/PostCard";
 import PostComments from "../components/posts/PostComments";
 import { SocialButton, SocialStatus } from "../components/SocialUI";
@@ -15,18 +16,37 @@ type Props = {
   onSessionExpired: () => void;
 };
 
-export default function HomeScreen(props: Props) {
+export default function HomeScreen(props: Props & { pendingRequests: number; unreadMessages: number; onOpenMessages?: () => void }) {
   const [tab, setTab] = useState<FeedTab>("following");
+  const { pendingRequests, unreadMessages, onOpenMessages } = props;
+  const messageBadge = pendingRequests + unreadMessages;
+  const messagesLabel = ["Mesajlar"];
+  if (unreadMessages) messagesLabel.push(`${unreadMessages} okunmamış mesaj`);
+  if (pendingRequests) messagesLabel.push(`${pendingRequests} bekleyen istek`);
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
-        <Image
-          source={require("../../assets/logo3.png")}
-          accessible
-          accessibilityLabel="Music App"
-          resizeMode="contain"
-          style={styles.logo}
-        />
+        <View style={[styles.headerRow, !onOpenMessages && styles.centerHeader]}>
+          <Image
+            source={require("../../assets/logo3.png")}
+            accessible
+            accessibilityLabel="Music App"
+            resizeMode="contain"
+            style={styles.logo}
+          />
+          {onOpenMessages && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={messagesLabel.join(", ")}
+              onPress={onOpenMessages}
+              style={({ pressed }) => [styles.messages, pressed && styles.pressed]}
+            >
+              <Ionicons name="chatbubbles-outline" size={20} color={palette.accent} />
+              <Text style={styles.activeLabel}>Mesajlar</Text>
+              {messageBadge > 0 && <Text style={styles.requestBadge}>{messageBadge > 99 ? "99+" : messageBadge}</Text>}
+            </Pressable>
+          )}
+        </View>
         <View accessibilityRole="tablist" style={styles.tabs}>
           {([
             ["following", "Takip Ettiklerin"],
@@ -189,6 +209,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   logo: { width: 76, height: 68 },
+  headerRow: { width: "100%", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  centerHeader: { justifyContent: "center" },
+  messages: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 10, borderRadius: 12, backgroundColor: palette.surface },
+  requestBadge: { minWidth: 22, paddingHorizontal: 5, borderRadius: 12, textAlign: "center", lineHeight: 22, fontSize: 12, fontWeight: "700", backgroundColor: palette.accent, color: palette.charcoal },
   tabs: {
     width: "100%",
     flexDirection: "row",
