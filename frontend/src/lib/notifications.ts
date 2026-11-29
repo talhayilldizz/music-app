@@ -5,7 +5,7 @@ export interface Notification {
   actor_id: string;
   username: string;
   profile_image_url: string | null;
-  type: "follow" | "spotify_connected";
+  type: "follow" | "spotify_connected" | "post_like" | "post_comment";
   created_at: string;
   read_at: string | null;
 }

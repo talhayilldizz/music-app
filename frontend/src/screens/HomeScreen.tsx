@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { FlatList, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import PostCard from "../components/posts/PostCard";
+import PostComments from "../components/posts/PostComments";
 import { SocialButton, SocialStatus } from "../components/SocialUI";
 import { ApiError } from "../lib/auth";
 import { getFeed, type FeedTab, type MusicPost, type PostEngagement } from "../lib/posts";
 import { palette } from "../lib/palette";
 
 type Props = {
+  active: boolean;
   token?: string;
   viewerId?: string;
+  onOpenProfile: (userId: string) => void;
   onSessionExpired: () => void;
 };
 
@@ -16,28 +19,39 @@ export default function HomeScreen(props: Props) {
   const [tab, setTab] = useState<FeedTab>("following");
   return (
     <View style={styles.screen}>
-      <View accessibilityRole="tablist" style={styles.tabs}>
-        {([
-          ["following", "Takip Ettiklerin"],
-          ["for-you", "Sana Özel"],
-        ] as const).map(([key, label]) => (
-          <Pressable
-            key={key}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === key }}
-            onPress={() => setTab(key)}
-            style={[styles.tab, tab === key && styles.selected]}
-          >
-            <Text style={[styles.label, tab === key && styles.activeLabel]}>{label}</Text>
-          </Pressable>
-        ))}
+      <View style={styles.header}>
+        <Image
+          source={require("../../assets/logo3.png")}
+          accessible
+          accessibilityLabel="Music App"
+          resizeMode="contain"
+          style={styles.logo}
+        />
+        <View accessibilityRole="tablist" style={styles.tabs}>
+          {([
+            ["following", "Takip Ettiklerin"],
+            ["for-you", "Sana Özel"],
+          ] as const).map(([key, label]) => (
+            <Pressable
+              key={key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === key }}
+              onPress={() => setTab(key)}
+              style={({ pressed }) => [styles.tab, tab === key && styles.selected, pressed && styles.pressed]}
+            >
+              <Text style={[styles.label, tab === key && styles.activeLabel]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
       </View>
       {props.token && props.viewerId ? (
         <FeedList
           key={`${props.token}:${tab}`}
+          active={props.active}
           token={props.token}
           viewerId={props.viewerId}
           tab={tab}
+          onOpenProfile={props.onOpenProfile}
           onSessionExpired={props.onSessionExpired}
         />
       ) : <SocialStatus message="Paylaşımları görmek için giriş yap." />}
@@ -45,8 +59,9 @@ export default function HomeScreen(props: Props) {
   );
 }
 
-function FeedList({ token, viewerId, tab, onSessionExpired }: Required<Props> & { tab: FeedTab }) {
+function FeedList({ active, token, viewerId, tab, onOpenProfile, onSessionExpired }: Required<Props> & { tab: FeedTab }) {
   const [posts, setPosts] = useState<MusicPost[]>([]);
+  const [openedPost, setOpenedPost] = useState<MusicPost | null>(null);
   const [next, setNext] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -59,6 +74,7 @@ function FeedList({ token, viewerId, tab, onSessionExpired }: Required<Props> & 
   const updateEngagement = useCallback((id: string, state: PostEngagement) => {
     updates.current.set(id, { revision: ++revision.current, state });
     setPosts((old) => old.map((post) => post.id === id ? { ...post, ...state } : post));
+    setOpenedPost((post) => post?.id === id ? { ...post, ...state } : post);
   }, []);
 
   const load = useCallback((offset: number) => {
@@ -103,38 +119,98 @@ function FeedList({ token, viewerId, tab, onSessionExpired }: Required<Props> & 
   }, [load]);
 
   return (
-    <FlatList
-      data={posts}
-      keyExtractor={(post) => post.id}
-      contentContainerStyle={styles.list}
-      refreshing={loading}
-      onRefresh={() => load(0)}
-      renderItem={({ item }) => (
-        <PostCard post={item} token={token} viewerId={viewerId}
-          onSessionExpired={onSessionExpired} onEngagementChange={updateEngagement} />
+    <>
+      <FlatList
+        data={posts}
+        keyExtractor={(post) => post.id}
+        contentContainerStyle={styles.list}
+        refreshing={loading}
+        onRefresh={() => load(0)}
+        renderItem={({ item }) => (
+          <PostCard
+            post={item}
+            token={token}
+            viewerId={viewerId}
+            onOpen={() => setOpenedPost(item)}
+            onOpenAuthor={() => onOpenProfile(item.user_id)}
+            onSessionExpired={onSessionExpired}
+            onEngagementChange={updateEngagement}
+          />
+        )}
+        ListEmptyComponent={!loading && !error ? (
+          <SocialStatus message={tab === "following"
+            ? "Takip ettiklerin henüz paylaşım yapmamış. Keşfet sekmesinden yeni kişiler bulabilirsin."
+            : "Şu an keşfedilecek yeni paylaşım yok."} />
+        ) : undefined}
+        ListFooterComponent={
+          loading || error ? (
+            <SocialStatus loading={loading} error={error} retry={() => load(retryOffset.current)} />
+          ) : next !== null ? (
+            <SocialButton label="Daha fazla gönderi" onPress={() => load(next)} />
+          ) : undefined
+        }
+      />
+      {openedPost && (
+        <PostComments
+          visible={active}
+          postId={openedPost.id}
+          token={token}
+          viewerId={viewerId}
+          onClose={() => setOpenedPost(null)}
+          onOpenProfile={onOpenProfile}
+          onSessionExpired={onSessionExpired}
+          onEngagementChange={updateEngagement}
+          postHeader={(
+            <PostCard
+              post={openedPost}
+              token={token}
+              viewerId={viewerId}
+              onSessionExpired={onSessionExpired}
+              onEngagementChange={updateEngagement}
+              onOpenAuthor={() => onOpenProfile(openedPost.user_id)}
+              detail
+            />
+          )}
+        />
       )}
-      ListEmptyComponent={!loading && !error ? (
-        <SocialStatus message={tab === "following"
-          ? "Takip ettiklerin henüz paylaşım yapmamış. Keşfet sekmesinden yeni kişiler bulabilirsin."
-          : "Şu an keşfedilecek yeni paylaşım yok."} />
-      ) : undefined}
-      ListFooterComponent={
-        loading || error ? (
-          <SocialStatus loading={loading} error={error} retry={() => load(retryOffset.current)} />
-        ) : next !== null ? (
-          <SocialButton label="Daha fazla gönderi" onPress={() => load(next)} />
-        ) : undefined
-      }
-    />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  tabs: { flexDirection: "row", paddingHorizontal: 16, paddingTop: 12, gap: 12 },
-  tab: { flex: 1, alignItems: "center", paddingVertical: 16, borderBottomWidth: 2, borderBottomColor: "transparent" },
-  selected: { borderBottomColor: palette.accent },
-  label: { color: palette.muted, fontSize: 16, fontWeight: "600" },
-  activeLabel: { color: palette.accent },
-  list: { padding: 16, gap: 14, paddingBottom: 32 },
+  header: {
+    width: "100%",
+    maxWidth: 680,
+    alignSelf: "center",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    gap: 8,
+  },
+  logo: { width: 76, height: 68 },
+  tabs: {
+    width: "100%",
+    flexDirection: "row",
+    padding: 4,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: palette.border,
+    borderRadius: 16,
+    backgroundColor: palette.surface,
+  },
+  tab: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 44,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  selected: { backgroundColor: palette.surfaceAccent },
+  pressed: { opacity: 0.72 },
+  label: { color: palette.muted, fontSize: 14, fontWeight: "600", textAlign: "center" },
+  activeLabel: { color: palette.accent, fontWeight: "700" },
+  list: { width: "100%", maxWidth: 680, alignSelf: "center", padding: 16, gap: 14, paddingBottom: 32 },
 });

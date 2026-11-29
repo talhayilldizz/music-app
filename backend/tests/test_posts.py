@@ -96,6 +96,7 @@ class PostTests(unittest.TestCase):
         return self.client.post("/posts", headers=self.auth, json=data)
 
     def test_home_feed_filters_ranking_and_pagination(self):
+        author_avatar = "https://example.com/author-avatar.png"
         self.assertEqual(self.client.get("/posts/feed").status_code, 401)
         for query in ("tab=invalid", "limit=0", "offset=-1"):
             self.assertEqual(self.client.get("/posts/feed?" + query, headers=self.auth).status_code, 422)
@@ -104,7 +105,9 @@ class PostTests(unittest.TestCase):
             conn.execute("DELETE FROM comments")
             conn.execute("DELETE FROM post_likes")
             conn.execute("DELETE FROM posts")
+            conn.execute("UPDATE users SET profile_image_url = %s WHERE id = %s", (author_avatar, self.b))
         own = self.publish().json()
+        self.assertIsNone(own["profile_image_url"])
         ids = []
         for _ in range(3):
             response = self.client.post("/posts", headers=self.other, json={
@@ -127,6 +130,7 @@ class PostTests(unittest.TestCase):
         page = self.client.get("/posts/feed?tab=for-you&limit=1", headers=self.auth)
         self.assertEqual(page.status_code, 200, page.text)
         self.assertEqual(page.json()["items"][0]["id"], ids[1])
+        self.assertEqual(page.json()["items"][0]["profile_image_url"], author_avatar)
         self.assertEqual(page.json()["total"], 3)
         self.assertEqual(page.json()["next_offset"], 1)
         second = self.client.get("/posts/feed?tab=for-you&limit=1&offset=1", headers=self.auth).json()
