@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import {
   FlatList,
   Image,
@@ -25,24 +25,30 @@ import {
   type PostEngagement,
 } from "../../lib/posts";
 import { palette } from "../../lib/palette";
-import { SocialButton, SocialStatus, socialStyles as s } from "../SocialUI";
+import { BackButton, SocialButton, SocialStatus, socialStyles as s } from "../SocialUI";
 
 interface PostCommentsProps {
+  visible?: boolean;
   token: string;
   postId: string;
   viewerId: string;
   onClose: () => void;
+  onOpenProfile?: (userId: string) => void;
   onSessionExpired: () => void;
   onEngagementChange: (postId: string, engagement: PostEngagement) => void;
+  postHeader?: ReactElement;
 }
 
 export default function PostComments({
+  visible = true,
   token,
   postId,
   viewerId,
   onClose,
+  onOpenProfile,
   onSessionExpired,
   onEngagementChange,
+  postHeader,
 }: PostCommentsProps) {
   const [comments, setComments] = useState<PostComment[]>([]);
   const [next, setNext] = useState<number | null>(null);
@@ -157,23 +163,33 @@ export default function PostComments({
     }
   }
 
+  const canSubmit = !loading && !pending && !!draft.trim();
+  const submitComment = () => { void changeComment(); };
+
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={close}>
-      <SafeAreaView style={styles.backdrop}>
-        <KeyboardAvoidingView style={styles.keyboard} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-          <View accessibilityViewIsModal style={styles.panel}>
-            <View style={styles.header}>
-              <Text accessibilityRole="header" style={s.name}>Yorumlar</Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Yorumları kapat"
-                disabled={pending}
-                onPress={onClose}
-                style={styles.iconButton}
-              >
-                <Ionicons name="close" size={24} color={palette.text} />
-              </Pressable>
-            </View>
+    <Modal visible={visible} transparent={!postHeader} animationType="fade" onRequestClose={close}>
+      <SafeAreaView style={postHeader ? styles.detailBackdrop : styles.backdrop}>
+        <KeyboardAvoidingView style={[styles.keyboard, postHeader && styles.detailKeyboard]} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          <View accessibilityViewIsModal style={[styles.panel, postHeader ? styles.detailPanel : styles.commentPanel]}>
+            {postHeader ? (
+              <View style={styles.detailHeader}>
+                <BackButton onPress={close} disabled={pending} />
+                <Text accessibilityRole="header" style={styles.detailTitle}>Gönderi</Text>
+              </View>
+            ) : (
+              <View style={styles.header}>
+                <Text accessibilityRole="header" style={s.name}>Yorumlar</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Yorumları kapat"
+                  disabled={pending}
+                  onPress={onClose}
+                  style={styles.iconButton}
+                >
+                  <Ionicons name="close" size={24} color={palette.text} />
+                </Pressable>
+              </View>
+            )}
             {confirmId ? (
               <View style={styles.confirm}>
                 <Text style={s.name}>Yorumu sil?</Text>
@@ -196,37 +212,67 @@ export default function PostComments({
                   data={comments}
                   keyExtractor={(item) => item.id}
                   keyboardShouldPersistTaps="handled"
-                  renderItem={({ item }) => (
-                    <View style={styles.row}>
-                      {item.profile_image_url ? (
-                        <Image source={{ uri: item.profile_image_url }} style={styles.avatar} />
-                      ) : (
-                        <View style={[styles.avatar, styles.initial]}>
-                          <Text style={styles.actionText}>{item.username.slice(0, 1).toUpperCase()}</Text>
-                        </View>
-                      )}
-                      <View style={styles.comment}>
-                        <Text style={s.name}>@{item.username}</Text>
-                        <Text style={styles.date}>{new Date(item.created_at).toLocaleString("tr-TR")}</Text>
-                        <Text style={styles.content}>{item.content}</Text>
-                      </View>
-                      {item.user_id === viewerId && (
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel="Yorumu sil"
-                          disabled={pending || loading}
-                          onPress={() => {
-                            Keyboard.dismiss();
-                            setConfirmId(item.id);
-                            setActionError("");
-                          }}
-                          style={styles.iconButton}
-                        >
-                          <Ionicons name="trash-outline" size={18} color={palette.error} />
-                        </Pressable>
-                      )}
+                  ListHeaderComponent={postHeader ? (
+                    <View style={styles.postHeader}>
+                      {postHeader}
+                      <Text accessibilityRole="header" style={styles.commentsTitle}>Yorumlar</Text>
                     </View>
-                  )}
+                  ) : undefined}
+                  renderItem={({ item }) => {
+                    const avatar = item.profile_image_url ? (
+                      <Image source={{ uri: item.profile_image_url }} style={styles.avatar} />
+                    ) : (
+                      <View style={[styles.avatar, styles.initial]}>
+                        <Text style={styles.actionText}>{item.username.slice(0, 1).toUpperCase()}</Text>
+                      </View>
+                    );
+                    const author = (
+                      <>
+                        {avatar}
+                        <View style={styles.commentIdentity}>
+                          <Text style={s.name} numberOfLines={1}>@{item.username}</Text>
+                          <Text style={styles.date}>
+                            {new Date(item.created_at).toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" })}
+                          </Text>
+                        </View>
+                      </>
+                    );
+                    return (
+                      <View style={styles.row}>
+                        <View style={styles.comment}>
+                          {onOpenProfile ? (
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`@${item.username} profilini aç`}
+                              onPress={() => {
+                                Keyboard.dismiss();
+                                onOpenProfile(item.user_id);
+                              }}
+                              style={({ pressed }) => [styles.commentAuthor, pressed && styles.pressed]}
+                            >
+                              {author}
+                            </Pressable>
+                          ) : <View style={styles.commentAuthor}>{author}</View>}
+                          <Text style={styles.content}>{item.content}</Text>
+                        </View>
+                        {item.user_id === viewerId && (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="Yorumu sil"
+                            disabled={pending || loading}
+                            onPress={() => {
+                              Keyboard.dismiss();
+                              setConfirmId(item.id);
+                              setActionError("");
+                            }}
+                            style={styles.iconButton}
+                          >
+                            <Ionicons name="trash-outline" size={18} color={palette.error} />
+                          </Pressable>
+                        )}
+                      </View>
+                    );
+                  }}
                   ListEmptyComponent={!loading && !listError ? <SocialStatus message="Henüz yorum yok." /> : undefined}
                   ListFooterComponent={loading || listError ? (
                     <SocialStatus
@@ -249,27 +295,39 @@ export default function PostComments({
                     </Pressable>
                   ) : undefined}
                 />
-                <View style={styles.form}>
+                <View style={[styles.form, postHeader && styles.detailForm]}>
                   {!!actionError && <Text accessibilityRole="alert" style={s.error}>{actionError}</Text>}
-                  <TextInput
-                    accessibilityLabel="Yorum metni"
-                    value={draft}
-                    onChangeText={setDraft}
-                    maxLength={COMMENT_LIMIT}
-                    editable={!pending}
-                    placeholder="Yorum yaz…"
-                    placeholderTextColor={palette.subtle}
-                    multiline
-                    style={styles.input}
-                  />
-                  <Text style={[styles.date, { textAlign: "right" }]}>{draft.length}/{COMMENT_LIMIT}</Text>
-                  <SocialButton
-                    label={pending ? "Gönderiliyor…" : "Yorumu gönder"}
-                    disabled={loading || pending || !draft.trim()}
-                    onPress={() => {
-                      void changeComment();
-                    }}
-                  />
+                  <View style={postHeader && styles.composer}>
+                    <TextInput
+                      accessibilityLabel="Yorum metni"
+                      value={draft}
+                      onChangeText={setDraft}
+                      maxLength={COMMENT_LIMIT}
+                      editable={!pending}
+                      placeholder="Yorum yaz…"
+                      placeholderTextColor={palette.subtle}
+                      multiline
+                      style={[styles.input, postHeader && styles.detailInput]}
+                    />
+                    {!!postHeader && (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={pending ? "Gönderiliyor" : "Yorumu gönder"}
+                        accessibilityState={{ disabled: !canSubmit, busy: pending }}
+                        disabled={!canSubmit}
+                        onPress={submitComment}
+                        style={({ pressed }) => [styles.sendButton, (!canSubmit || pressed) && styles.pressed]}
+                      >
+                        <Ionicons name="arrow-up" size={21} color={palette.charcoal} />
+                      </Pressable>
+                    )}
+                  </View>
+                  {(!postHeader || draft.length > 0) && (
+                    <Text style={styles.characterCount}>{draft.length}/{COMMENT_LIMIT}</Text>
+                  )}
+                  {!postHeader && (
+                    <SocialButton label={pending ? "Gönderiliyor…" : "Yorumu gönder"} disabled={!canSubmit} onPress={submitComment} />
+                  )}
                 </View>
               </>
             )}
@@ -282,16 +340,22 @@ export default function PostComments({
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.65)" },
+  detailBackdrop: { flex: 1, backgroundColor: palette.charcoal },
   keyboard: { flex: 1, alignItems: "center", justifyContent: "center", padding: 12 },
-  panel: {
-    width: "100%",
+  detailKeyboard: { padding: 0 },
+  panel: { width: "100%", padding: 16 },
+  commentPanel: {
     maxWidth: 560,
     height: "92%",
     maxHeight: 720,
-    padding: 16,
     borderRadius: 20,
     backgroundColor: palette.surface,
   },
+  detailPanel: { flex: 1, maxWidth: 680 },
+  detailHeader: { flexDirection: "row", alignItems: "center", gap: 12, paddingBottom: 12, marginBottom: 16, borderBottomWidth: 1, borderBottomColor: palette.border },
+  detailTitle: { color: palette.text, fontSize: 20, fontWeight: "700" },
+  postHeader: { gap: 16, paddingBottom: 4 },
+  commentsTitle: { color: palette.text, fontSize: 16, fontWeight: "700" },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
   iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   row: {
@@ -304,10 +368,18 @@ const styles = StyleSheet.create({
   },
   avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: palette.surfaceAccent },
   initial: { alignItems: "center", justifyContent: "center" },
-  comment: { flex: 1, minWidth: 0, gap: 3 },
+  comment: { flex: 1, minWidth: 0, gap: 2 },
+  commentAuthor: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", minHeight: 44, maxWidth: "100%", gap: 10 },
+  commentIdentity: { flexShrink: 1, gap: 3 },
   date: { color: palette.muted, fontSize: 11 },
-  content: { color: palette.text, lineHeight: 20 },
+  content: { color: palette.text, lineHeight: 22, paddingLeft: 46 },
   form: { paddingTop: 12, gap: 8 },
+  detailForm: { borderTopWidth: 1, borderTopColor: palette.border },
+  composer: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
+  detailInput: { flex: 1, minHeight: 44, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border },
+  sendButton: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: palette.accent },
+  pressed: { opacity: 0.55 },
+  characterCount: { color: palette.muted, fontSize: 11, textAlign: "right" },
   input: {
     minHeight: 64,
     maxHeight: 120,

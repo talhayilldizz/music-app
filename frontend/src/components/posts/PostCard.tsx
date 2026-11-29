@@ -4,9 +4,9 @@ import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { ApiError } from "../../lib/auth";
 import { setPostLike, type MusicPost, type PostEngagement } from "../../lib/posts";
 import { palette } from "../../lib/palette";
-import { socialStyles as s } from "../SocialUI";
+import { UserAvatar, socialStyles as s } from "../SocialUI";
 import PostComments from "./PostComments";
-import TrackCard from "./TrackCard";
+import TrackCard, { TrackSourceLink } from "./TrackCard";
 
 interface PostCardProps {
   post: MusicPost;
@@ -14,6 +14,9 @@ interface PostCardProps {
   viewerId: string;
   onSessionExpired: () => void;
   onEngagementChange: (postId: string, engagement: PostEngagement) => void;
+  onOpen?: () => void;
+  onOpenAuthor?: () => void;
+  detail?: boolean;
   onDelete?: () => void;
   deleting?: boolean;
 }
@@ -24,6 +27,9 @@ export default function PostCard({
   viewerId,
   onSessionExpired,
   onEngagementChange,
+  onOpen,
+  onOpenAuthor,
+  detail = false,
   onDelete,
   deleting,
 }: PostCardProps) {
@@ -57,8 +63,26 @@ export default function PostCard({
     }
   }
 
-  return (
-    <View style={styles.card}>
+  const author = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`@${post.username} profilini aç`}
+      onPress={onOpenAuthor}
+      style={({ pressed }) => [styles.author, pressed && styles.dim]}
+    >
+      <UserAvatar user={post} />
+      <View style={styles.authorText}>
+        <Text style={styles.authorName} numberOfLines={1}>@{post.username}</Text>
+        <Text style={styles.timestamp}>
+          {new Date(post.created_at).toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" })}
+        </Text>
+      </View>
+      {detail && <Ionicons name="chevron-forward" size={18} color={palette.mint} />}
+    </Pressable>
+  );
+
+  const body = (
+    <>
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <Text style={s.name}>@{post.username}</Text>
@@ -80,6 +104,38 @@ export default function PostCard({
       </View>
       <TrackCard track={post.track} />
       {!!post.caption && <Text style={styles.caption}>{post.caption}</Text>}
+    </>
+  );
+
+  return (
+    <View style={detail ? styles.detail : [styles.card, onOpen && styles.feedCard]}>
+      {detail ? (
+        <>
+          {author}
+          {!!post.caption && <Text style={styles.detailCaption}>{post.caption}</Text>}
+          <View style={styles.trackTile}>
+            <TrackCard track={post.track} />
+          </View>
+        </>
+      ) : onOpen ? (
+        <>
+          {author}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`@${post.username}: ${post.track.title} gönderisini aç`}
+            onPress={onOpen}
+            style={({ pressed }) => [styles.feedBody, pressed && styles.dim]}
+          >
+            {!!post.caption && <Text style={styles.caption}>{post.caption}</Text>}
+            <View style={styles.feedTrack}>
+              <View style={styles.trackPreview}>
+                <TrackCard track={post.track} showSource={false} compact />
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={palette.mint} />
+            </View>
+          </Pressable>
+        </>
+      ) : body}
       <View style={styles.actions}>
         <Pressable
           accessibilityRole="button"
@@ -98,20 +154,32 @@ export default function PostCard({
           />
           <Text style={post.is_liked ? styles.liked : s.muted}>{post.like_count}</Text>
         </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Yorumları aç, ${post.comment_count} yorum`}
-          accessibilityState={{ disabled: likePending }}
-          disabled={likePending}
-          onPress={() => {
-            setLikeError("");
-            setCommentsOpen(true);
-          }}
-          style={({ pressed }) => [styles.action, pressed && styles.dim]}
-        >
-          <Ionicons name="chatbubble-outline" size={19} color={palette.muted} />
-          <Text style={s.muted}>{post.comment_count}</Text>
-        </Pressable>
+        {!detail ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Yorumları aç, ${post.comment_count} yorum`}
+            accessibilityState={{ disabled: likePending }}
+            disabled={likePending}
+            onPress={() => {
+              setLikeError("");
+              setCommentsOpen(true);
+            }}
+            style={({ pressed }) => [styles.action, pressed && styles.dim]}
+          >
+            <Ionicons name="chatbubble-outline" size={19} color={palette.muted} />
+            <Text style={s.muted}>{post.comment_count}</Text>
+          </Pressable>
+        ) : (
+          <View accessible accessibilityLabel={`${post.comment_count} yorum`} style={styles.action}>
+            <Ionicons name="chatbubble-outline" size={19} color={palette.muted} />
+            <Text style={s.muted}>{post.comment_count}</Text>
+          </View>
+        )}
+        {!!onOpen && (
+          <View style={styles.spotifyAction}>
+            <TrackSourceLink trackId={post.track.id} compact />
+          </View>
+        )}
       </View>
       {!!likeError && (
         <Text accessibilityRole="alert" style={s.error}>
@@ -141,6 +209,33 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     backgroundColor: palette.surface,
   },
+  feedCard: { paddingHorizontal: 14, paddingTop: 14, paddingBottom: 4, gap: 12 },
+  detail: { gap: 16 },
+  author: { flexDirection: "row", alignItems: "center", gap: 12 },
+  authorText: { flex: 1, minWidth: 0, gap: 4 },
+  authorName: { color: palette.text, fontSize: 17, fontWeight: "700" },
+  timestamp: { color: palette.muted, fontSize: 12 },
+  detailCaption: { color: palette.text, fontSize: 17, lineHeight: 26 },
+  trackTile: {
+    padding: 12,
+    borderWidth: 1,
+    borderColor: palette.border,
+    borderRadius: 16,
+    backgroundColor: palette.surface,
+  },
+  feedBody: { gap: 10 },
+  feedTrack: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 8,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: palette.border,
+    borderRadius: 12,
+    backgroundColor: palette.charcoal,
+  },
+  trackPreview: { flex: 1, minWidth: 0 },
+  spotifyAction: { marginLeft: "auto", flexShrink: 1 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   caption: { color: palette.text, lineHeight: 23 },
   actions: { flexDirection: "row", gap: 8, borderTopWidth: 1, borderTopColor: palette.border, paddingTop: 4 },

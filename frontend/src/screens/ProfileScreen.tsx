@@ -450,7 +450,10 @@ export default function ProfileScreen({
         )}
 
         {/* BEGENILENLER */}
-        {activeTab === "likes" && (
+        {activeTab === "likes" && (token && userId && onLogout ? (
+          <ProfilePosts token={token} userId={userId} viewerId={userId} own={false} liked
+            revision={postsRevision} onSessionExpired={onLogout} />
+        ) : (
           <View style={styles.emptyState}>
             <View style={styles.emptyIconCircle}>
               <Text style={styles.emptyIcon}>♡</Text>
@@ -461,10 +464,10 @@ export default function ProfileScreen({
             </Text>
 
             <Text style={styles.emptyDescription}>
-              Beğendiğin gönderiler burada listelenecek.
+              Beğendiğin gönderileri görmek için giriş yap.
             </Text>
           </View>
-        )}
+        ))}
         {token && onLogout && (
           <View style={styles.logoutFooter}>
                 <Pressable

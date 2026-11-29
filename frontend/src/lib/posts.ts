@@ -40,6 +40,7 @@ export interface MusicPost extends PostEngagement {
   id: string;
   user_id: string;
   username: string;
+  profile_image_url: string | null;
   caption: string | null;
   created_at: string;
   track: CatalogTrack;
@@ -160,6 +161,10 @@ export const getPosts = (
     undefined,
     signal,
   );
+
+export const getLikedPosts = (token: string, offset: number, signal?: AbortSignal) =>
+  request<PostPage>(token, `/posts/liked?limit=20&offset=${offset}`, "GET", undefined, signal);
+
 export type FeedTab = "following" | "for-you";
 export const getFeed = (
   token: string, tab: FeedTab, offset: number, signal?: AbortSignal,

@@ -45,6 +45,7 @@ class PostRead(PostEngagement):
     id: UUID
     user_id: UUID
     username: str
+    profile_image_url: str | None
     caption: str | None
     created_at: datetime
     track: CatalogTrack

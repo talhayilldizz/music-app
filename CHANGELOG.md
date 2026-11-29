@@ -3,6 +3,27 @@
 Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. Yeni kayıtlar en üste, bu açıklamanın altına yazılır. Aynı gün aynı geliştiricinin değişiklikleri tek tarih/isim başlığı altında biriktirilir; her iş için yeni başlık açılmaz. Bu günlük Git commit mesajının yerine geçmez.
 
 
+## 2026-11-29 — Talha Yıldız
+
+### Gönderi etkileşim bildirimleri
+
+- Başka bir kullanıcı gönderiyi beğendiğinde veya yorum yaptığında gönderi sahibine uygulama içi bildirim kaydediliyor. Bildirimler ekranında beğeni ve yorum için ayrı metinler gösteriliyor.
+- Kendi gönderisine etkileşim bildirim oluşturmuyor. Aynı beğeni isteğinin veya aynı işlem kimliğiyle gönderilen yorumun tekrarı ikinci bildirim oluşturmuyor.
+- TypeScript kontrolü ve 27 frontend testi geçti. Talha, bildirimlerin uygulamada çalıştığını doğruladı. Gönderi bildirimlerine özel otomatik backend senaryoları çalıştırılmadı.
+- Ekip, yeni bildirim türlerini etkinleştiren `84d2f6a91c3b` migration'ı için `docker compose exec backend alembic upgrade head` çalıştırmalı. Yeni bağımlılık veya ortam değişkeni gerekmiyor.
+
+### Ana sayfa ve gönderi detayı
+
+- Ana sayfanın üstüne `logo3.png` eklendi ve akış sekmeleri yeniden düzenlendi. Gönderi kartlarında yazarın fotoğrafı, paylaşım metni ve albüm kapaklı şarkı önizlemesi gösteriliyor. Beğeni, yorum ve Spotify bağlantısı aynı satırda yer alıyor.
+- Gönderi kartından detay açılıyor. Akışta ve detayda yazarın adına veya fotoğrafına dokununca profili açılıyor. Detaydaki yorum yazarları da kendi profillerine bağlanıyor. Profilden geri dönünce aynı gönderi açık kalıyor. Fotoğrafı olmayan yazarlarda baş harf gösteriliyor.
+- Gönderi API yanıtlarına `profile_image_url` eklendi. Geçici PostgreSQL veritabanında akış ve sayfalama testi, yazarın fotoğraf URL’sinin ve fotoğraf yoksa `null` değerinin döndüğünü doğruladı. Talha, gönderi detayının açıldığını doğruladı. Son tasarım için cihazda görsel test yapılmadı.
+
+### Profil ve Beğenilenler
+
+- Müzik DNA’sında tür puanları yüksekten düşüğe sıralanıyor ve en yüksek puan vurgulanıyor. Analiz özeti ayrı başlık altında, favori sanatçı ve şarkılar kompakt Spotify bağlantılı listelerde gösteriliyor.
+- `GET /posts/liked` oturum sahibinin beğendiği şarkı gönderilerini en yeni beğeniden başlayarak sayfalı döndürüyor. Profildeki Beğenilenler sekmesi bu listeyi gösteriyor ve beğeni geri alındığında gönderiyi kaldırıyor. Talha, sekmenin uygulamada çalıştığını doğruladı. Yeni endpoint için otomatik backend entegrasyon testi çalıştırılmadı.
+- TypeScript, ESLint, 27 frontend testi ve Expo web derlemesi geçti. Web derlemesi Müzik DNA’sı tasarımıyla doğrulandı. Ana sayfa ve profil değişiklikleri ek migration, bağımlılık veya ortam değişkeni gerektirmiyor.
+
 ## 2026-11-28 — erd6mtopcu0 — Ana sayfa akışı
 
 - Takip Ettiklerin ve Sana Özel sekmeleri, JWT korumalı akış, sayfalama, yenileme ve hata/boş durumları eklendi.

@@ -4,6 +4,7 @@ from fastapi import HTTPException
 from psycopg import Connection, Cursor
 
 from app.schemas.notification_schema import NotificationPage, NotificationRead, UnreadCount
+from typing import Literal
 
 
 def notify_spotify_followers(cursor: Cursor, actor_id: UUID, account_id: UUID) -> None:
@@ -75,3 +76,23 @@ def mark_all_read(connection: Connection, recipient_id: UUID) -> None:
             """,
             (recipient_id,),
         )
+
+
+def notify_post_owner(
+    cursor: Cursor,
+    post_id: UUID,
+    actor_id: UUID,
+    notification_type: Literal["post_like", "post_comment"],
+    event_id: UUID,
+) -> None:
+
+    cursor.execute(
+        """
+        INSERT INTO notifications (recipient_id, actor_id, type, event_id)
+        SELECT p.user_id, %s, %s, %s
+        FROM posts AS p
+        WHERE p.id = %s AND p.user_id <> %s
+        ON CONFLICT (recipient_id, type, event_id) DO NOTHING
+        """,
+        (actor_id,notification_type,event_id,post_id,actor_id)
+    )

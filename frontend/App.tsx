@@ -216,6 +216,17 @@ export default function App() {
                   <DiscoverScreen revision={socialRevision} followStates={followStates} token={session?.token} onOpenProfile={openProfile} onSessionExpired={handleLogout} />
                 </View>
               )}
+              {activeTab === "home" && !isEditing && (
+                <View style={{ flex: 1, display: route ? "none" : "flex" }}>
+                  <HomeScreen
+                    active={!route}
+                    token={session?.token}
+                    viewerId={session?.user.id}
+                    onOpenProfile={openProfile}
+                    onSessionExpired={handleLogout}
+                  />
+                </View>
+              )}
               {session && routes.map((entry, index) => (
                 <View key={index} style={{ flex: 1, display: index === routes.length - 1 ? "flex" : "none" }}>
                   {entry.kind === "profile" ? (
@@ -244,8 +255,6 @@ export default function App() {
                   onSessionExpired={handleLogout}
                   onCancel={() => setIsEditing(false)}
                 />
-              ) : activeTab === "home" ? (
-                <HomeScreen token={session?.token} viewerId={session?.user.id} onSessionExpired={handleLogout} />
               ) : activeTab === "profile" ? (
                 <ProfileScreen
                   profile={profileData}
@@ -259,7 +268,7 @@ export default function App() {
                   socialRevision={socialRevision}
                   onList={openList}
                 />
-              ) : activeTab === "discover" || (activeTab === "share" && session) ? null : (
+              ) : activeTab === "home" || activeTab === "discover" || (activeTab === "share" && session) ? null : (
                 activeTab === "notifications" && session ? (
                   <NotificationsScreen
                     key={session.token}

@@ -16,6 +16,7 @@ from app.controllers.post_controller import (
     list_comments,
     list_posts,
     unlike_post,
+    list_liked_posts
 )
 from app.schemas.post_schema import (
     CommentCreate,
@@ -115,3 +116,13 @@ def remove_comment(
     post_id: UUID, comment_id: UUID, current_user: CurrentUser, connection: DatabaseConnection
 ):
     return delete_comment(connection, current_user.id, post_id, comment_id)
+
+
+@router.get("/posts/liked", response_model=PostPage)
+def liked_posts(
+    current_user: CurrentUser,
+    connection: DatabaseConnection,
+    limit: int = Query(default=20, ge=1, le=50),
+    offset: int = Query(default=0, ge=0, le=2_147_483_647),
+):
+    return list_liked_posts(connection, current_user.id, limit, offset)

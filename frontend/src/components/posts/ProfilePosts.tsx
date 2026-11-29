@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
 import { ApiError } from "../../lib/auth";
-import { deletePost, getPosts, type MusicPost, type PostEngagement } from "../../lib/posts";
+import { deletePost, getLikedPosts, getPosts, type MusicPost, type PostEngagement } from "../../lib/posts";
 import { palette } from "../../lib/palette";
 import { SocialButton, SocialStatus, socialStyles as s } from "../SocialUI";
 import PostCard from "./PostCard";
@@ -11,6 +11,7 @@ export default function ProfilePosts({
   userId,
   viewerId,
   own,
+  liked = false,
   revision,
   onSessionExpired,
   onTotal,
@@ -19,9 +20,10 @@ export default function ProfilePosts({
   userId: string;
   viewerId: string;
   own: boolean;
+  liked?: boolean;
   revision: number;
   onSessionExpired: () => void;
-  onTotal: (total: number) => void;
+  onTotal?: (total: number) => void;
 }) {
   const [posts, setPosts] = useState<MusicPost[]>([]);
   const [next, setNext] = useState<number | null>(null);
@@ -39,10 +41,6 @@ export default function ProfilePosts({
   const offset = useRef(0);
   const engagementRevision = useRef(0);
   const engagementUpdates = useRef(new Map<string, { revision: number; state: PostEngagement }>());
-  const updateEngagement = useCallback((postId: string, state: PostEngagement) => {
-    engagementUpdates.current.set(postId, { revision: ++engagementRevision.current, state });
-    setPosts((items) => items.map((post) => post.id === postId ? { ...post, ...state } : post));
-  }, []);
   const load = useCallback(
     (reset = false) => {
       if (busy.current && !reset) return;
@@ -56,7 +54,10 @@ export default function ProfilePosts({
       setLoading(true);
       setError("");
       const requestRevision = engagementRevision.current;
-      getPosts(token, userId, offset.current, abort.signal)
+      const request = liked
+        ? getLikedPosts(token, offset.current, abort.signal)
+        : getPosts(token, userId, offset.current, abort.signal);
+      request
         .then((page) => {
           if (abort.signal.aborted) return;
           // Preserve engagement responses that arrived after this page request began.
@@ -74,9 +75,9 @@ export default function ProfilePosts({
                   ),
                 ],
           );
-          offset.current += page.items.length;
+          offset.current = page.next_offset ?? offset.current + page.items.length;
           setNext(page.next_offset);
-          onTotal(page.total);
+          onTotal?.(page.total);
         })
         .catch((err) => {
           if (abort.signal.aborted) return;
@@ -93,8 +94,18 @@ export default function ProfilePosts({
           }
         });
     },
-    [token, userId, onSessionExpired, onTotal],
+    [token, userId, liked, onSessionExpired, onTotal],
   );
+  const updateEngagement = useCallback((postId: string, state: PostEngagement) => {
+    engagementUpdates.current.set(postId, { revision: ++engagementRevision.current, state });
+    if (liked && !state.is_liked) {
+      setPosts((items) => items.filter((post) => post.id !== postId));
+      // The server's offsets shift when a like is removed.
+      load(true);
+      return;
+    }
+    setPosts((items) => items.map((post) => post.id === postId ? { ...post, ...state } : post));
+  }, [liked, load]);
   useEffect(() => {
     active.current = true;
     const currentGeneration = ++generation.current;
@@ -139,7 +150,7 @@ export default function ProfilePosts({
           alignItems: "center",
         }}
       >
-        <Text style={s.muted}>Müzik paylaşımları</Text>
+        <Text style={s.muted}>{liked ? "Beğenilen şarkılar" : "Müzik paylaşımları"}</Text>
         <Pressable
           accessibilityRole="button"
           disabled={loading || deleting}
@@ -158,7 +169,7 @@ export default function ProfilePosts({
           onSessionExpired={onSessionExpired}
           onEngagementChange={updateEngagement}
           deleting={deleting}
-          onDelete={own ? () => {
+          onDelete={own && !liked ? () => {
             setDeleteError("");
             setSelected(post.id);
           } : undefined}
@@ -167,7 +178,8 @@ export default function ProfilePosts({
       {!posts.length && !loading && !error && (
         <SocialStatus
           message={
-            own
+            liked ? "Henüz gönderi beğenmedin. Beğendiğin şarkı paylaşımları burada görünecek."
+              : own
               ? "Henüz gönderin yok. Paylaş sekmesinden ilk şarkını seç."
               : "Henüz müzik paylaşımı yok."
           }

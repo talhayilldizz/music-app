@@ -1,8 +1,5 @@
-from uuid import UUID
-
 from fastapi import HTTPException
 from psycopg import Connection
-
 from app.controllers.catalog_controller import TRACK_JSON, save_catalog
 from app.schemas.post_schema import (
     CommentCreate,
@@ -15,7 +12,8 @@ from app.schemas.post_schema import (
     PostRead,
 )
 from app.services.spotify.catalog import get_track
-
+from uuid import UUID, uuid4
+from app.controllers.notification_controller import notify_post_owner
 # Separate indexed aggregates avoid multiplying likes by comments or artists.
 # The viewer is independent of the post author.
 ENGAGEMENT_SQL = """
@@ -25,7 +23,7 @@ ENGAGEMENT_SQL = """
 """
 
 POST_SELECT = f"""
-SELECT p.id, p.user_id, u.username, p.caption, p.created_at,
+SELECT p.id, p.user_id, u.username, u.profile_image_url, p.caption, p.created_at,
     {TRACK_JSON} AS track, {ENGAGEMENT_SQL}
 FROM posts p JOIN users u ON u.id = p.user_id JOIN tracks t ON t.id = p.track_id
 """
@@ -90,6 +88,49 @@ def list_posts(
         next_offset=next_offset if items and next_offset < total else None,
     )
 
+def list_liked_posts(
+    connection: Connection, user_id: UUID, limit: int, offset: int
+) -> PostPage:
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"""
+            WITH liked AS (
+                SELECT post_id, created_at
+                FROM post_likes
+                WHERE user_id = %s
+            ),
+            page AS (
+                SELECT post_id, created_at
+                FROM liked
+                ORDER BY created_at DESC, post_id DESC
+                LIMIT %s OFFSET %s
+            )
+            SELECT
+                (SELECT count(*) FROM liked) AS total,
+                COALESCE(
+                    jsonb_agg(to_jsonb(liked_post)
+                              ORDER BY page.created_at DESC, page.post_id DESC),
+                    '[]'::jsonb
+                ) AS items
+            FROM page
+            JOIN LATERAL (
+                {POST_SELECT}
+                WHERE p.id = page.post_id
+            ) AS liked_post ON true
+            """,
+            (user_id, limit, offset, user_id),
+        )
+        row = cursor.fetchone()
+
+    items = [PostRead.model_validate(item) for item in row["items"]]
+    next_offset = offset + len(items)
+    return PostPage(
+        items=items,
+        total=row["total"],
+        next_offset=next_offset if items and next_offset < row["total"] else None,
+    )
+
+
 
 def delete_post(connection: Connection, user_id: UUID, post_id: UUID) -> None:
     with connection.cursor() as cursor:
@@ -137,6 +178,8 @@ def like_post(connection: Connection, user_id: UUID, post_id: UUID) -> PostEngag
             """,
             (post_id, user_id),
         )
+        if cursor.rowcount == 1:
+            notify_post_owner(cursor, post_id, user_id, "post_like", uuid4())
     return get_post_engagement(connection, post_id, user_id)
 
 
@@ -198,6 +241,9 @@ def create_comment(
         row = cursor.fetchone()
         if row is None or row["content"] != data.content:
             raise HTTPException(409, "Bu işlem kimliği başka bir yorum için kullanılmış.")
+
+        if inserted is not None:
+            notify_post_owner(cursor, post_id, user_id, "post_comment", inserted["id"])
     return CommentCreated(
         comment=CommentRead.model_validate(row),
         engagement=get_post_engagement(connection, post_id, user_id),

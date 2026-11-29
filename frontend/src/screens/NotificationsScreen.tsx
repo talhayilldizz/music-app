@@ -10,6 +10,13 @@ import {
 } from "../lib/notifications";
 import { palette } from "../lib/palette";
 
+const notificationMessages: Record<Notification["type"], string> = {
+  follow: "seni takip etti.",
+  spotify_connected: "Spotify hesabını bağladı.",
+  post_like: "gönderini beğendi.",
+  post_comment: "gönderine yorum yaptı.",
+};
+
 type Props = {
   token: string;
   onOpenProfile: (id: string) => void;
@@ -129,7 +136,7 @@ export default function NotificationsScreen({
               <UserAvatar user={item} />
               <View style={styles.text}>
                 <Text style={styles.message}>
-                  {item.username} {item.type === "follow" ? "seni takip etti." : "Spotify hesabını bağladı."}
+                  {item.username} {notificationMessages[item.type]}
                 </Text>
                 <Text style={styles.date}>{new Date(item.created_at).toLocaleString("tr-TR")}</Text>
               </View>

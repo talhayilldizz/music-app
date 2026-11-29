@@ -10,18 +10,37 @@ import SpotifyFavoritePicker, { type FavoriteOption } from "./spotify/SpotifyFav
 import MusicFavorites from "./MusicFavorites";
 
 export function MusicProfileScores({ profile }: { profile: MusicProfile }) {
+  const genres = (Object.keys(musicGenres) as (keyof typeof musicGenres)[])
+    .sort((first, second) => profile.scores[second] - profile.scores[first]);
+  const highestScore = profile.scores[genres[0]];
+
   return (
-    <View style={styles.card}>
-      {(Object.keys(musicGenres) as (keyof typeof musicGenres)[]).map(genre => (
-        <View key={genre} style={styles.row}>
-          <Text style={styles.genre}>{musicGenres[genre]}</Text>
-          <View style={styles.track}>
-            <View style={[styles.fill, { width: `${profile.scores[genre] * 10}%` }]} />
-          </View>
-          <Text style={styles.score}>{profile.scores[genre]}/10</Text>
+    <View style={styles.results}>
+      <View style={styles.card}>
+        <Text accessibilityRole="header" style={styles.resultsHeading}>Tür puanları</Text>
+        <View style={styles.scores}>
+          {genres.map(genre => {
+            const score = profile.scores[genre];
+            const highest = score > 0 && score === highestScore;
+
+            return (
+              <View key={genre} style={styles.row}>
+                <Text style={[styles.genre, highest && styles.leadingGenre]}>{musicGenres[genre]}</Text>
+                <View style={styles.track}>
+                  <View style={[styles.fill, { width: `${score * 10}%` }, highest && styles.leadingFill]} />
+                </View>
+                <Text style={[styles.score, highest && styles.leadingScore]}>{score}/10</Text>
+              </View>
+            );
+          })}
         </View>
-      ))}
-      <Text style={styles.copy}>{profile.comment}</Text>
+        {!!profile.comment.trim() && (
+          <View style={styles.summary}>
+            <Text accessibilityRole="header" style={styles.resultsHeading}>Analiz özeti</Text>
+            <Text style={styles.copy}>{profile.comment}</Text>
+          </View>
+        )}
+      </View>
       <MusicFavorites artists={profile.favorite_artists ?? []} tracks={profile.favorite_tracks ?? []} />
     </View>
   );
@@ -163,14 +182,21 @@ export default function MusicProfileSection({ token, onSessionExpired }: {
 const styles = StyleSheet.create({
   section: { marginTop: 24, gap: 12 },
   heading: { color: palette.text, fontSize: 16, fontWeight: "700" },
-  card: { backgroundColor: palette.surface, padding: 16, borderRadius: 18, gap: 12 },
+  results: { gap: 12 },
+  card: { backgroundColor: palette.surface, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: palette.border, gap: 14 },
+  resultsHeading: { color: palette.text, fontSize: 15, fontWeight: "700" },
   feedback: { backgroundColor: palette.surfaceAccent, padding: 12, borderRadius: 12 },
   copy: { color: palette.muted, fontSize: 13, lineHeight: 20 },
-  row: { flexDirection: "row", alignItems: "center", gap: 10 },
-  genre: { color: palette.muted, width: 100, fontSize: 12 },
-  track: { flex: 1, height: 6, borderRadius: 4, backgroundColor: palette.surfaceAccent, overflow: "hidden" },
-  fill: { height: "100%", backgroundColor: palette.mint },
-  score: { color: palette.text, width: 40, textAlign: "right", fontSize: 12 },
+  scores: { gap: 8 },
+  row: { minHeight: 20, flexDirection: "row", alignItems: "center", gap: 8 },
+  genre: { color: palette.muted, width: 100, fontSize: 13 },
+  leadingGenre: { color: palette.text, fontWeight: "700" },
+  track: { flex: 1, height: 6, borderRadius: 3, backgroundColor: palette.surfaceAccent, overflow: "hidden" },
+  fill: { height: "100%", borderRadius: 3, backgroundColor: palette.mint },
+  leadingFill: { backgroundColor: palette.accent },
+  score: { color: palette.muted, minWidth: 38, textAlign: "right", fontSize: 12, fontVariant: ["tabular-nums"] },
+  leadingScore: { color: palette.accent, fontWeight: "700" },
+  summary: { gap: 6, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border },
   button: { minHeight: 46, justifyContent: "center", alignItems: "center", padding: 10, borderRadius: 12, backgroundColor: palette.accent },
   buttonText: { color: palette.charcoal, fontWeight: "700" },
   secondary: { minHeight: 44, justifyContent: "center", alignItems: "center" },
