@@ -1,4 +1,7 @@
+from typing import Literal
 from uuid import UUID
+
+from app.controllers.feed_controller import list_feed
 
 from fastapi import APIRouter, Query, Response
 
@@ -40,6 +43,17 @@ def search(
     if len(q.strip()) < 2:
         return TrackSearchRead(items=[], next_offset=None)
     return search_tracks(q.strip(), limit, offset)
+
+
+@router.get("/posts/feed", response_model=PostPage)
+def feed(
+    current_user: CurrentUser,
+    connection: DatabaseConnection,
+    tab: Literal["following", "for-you"] = "following",
+    limit: int = Query(default=20, ge=1, le=50),
+    offset: int = Query(default=0, ge=0, le=2147483647),
+):
+    return list_feed(connection, current_user.id, tab, limit, offset)
 
 
 @router.post("/posts", response_model=PostRead, status_code=201)

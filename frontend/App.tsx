@@ -245,7 +245,7 @@ export default function App() {
                   onCancel={() => setIsEditing(false)}
                 />
               ) : activeTab === "home" ? (
-                <HomeScreen />
+                <HomeScreen token={session?.token} viewerId={session?.user.id} onSessionExpired={handleLogout} />
               ) : activeTab === "profile" ? (
                 <ProfileScreen
                   profile={profileData}
