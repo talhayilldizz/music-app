@@ -386,3 +386,11 @@ Mevcut `e6b1937a42c0` şeması yeterlidir. Proje kökünde `docker compose up -d
 ### Bildirim ve müzik profili migration birleştirmesi
 
 Bildirim (`ae63b7d491c2`) ve müzik profili (`5c7437e84d04`) migration dalları `d82e41b90c73` ile birleşir. Docker servisleri çalışırken `docker compose exec backend alembic upgrade head` komutunu uygulayın. Her iki özellik korunur; veritabanını sıfırlamayın.
+
+## Ana sayfa akışı
+
+JWT korumalı GET /posts/feed isteği tab=following ile yalnız takip edilen kişilerin gönderilerini yeniden eskiye getirir. tab=for-you kendi gönderilerini ve takip edilen yazarları dışarıda bırakır. Mevcut veri modelindeki gönderiler herkese açıktır.
+
+Sana Özel puanı (1 + beğeni sayısı + 2 × yorum sayısı) / (2 + yaş_saat)^1.5 olarak hesaplanır. Eşit puanlar tarih ve kimlikle sıralanır. limit 1–50 (varsayılan 20), offset sıfır veya pozitif olabilir. Yanıt mevcut PostPage yapısını kullanır. Yeni tablo veya migration gerekmez.
+
+Mobil ana sayfa iki sekme, yenileme, sayfalama, yüklenme, boş liste ve tekrar deneme durumlarını içerir. Beğeni ve yorum işlemleri mevcut PostCard bileşenini kullanır.

@@ -3,6 +3,13 @@
 Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. Yeni kayıtlar en üste, bu açıklamanın altına yazılır. Aynı gün aynı geliştiricinin değişiklikleri tek tarih/isim başlığı altında biriktirilir; her iş için yeni başlık açılmaz. Bu günlük Git commit mesajının yerine geçmez.
 
 
+## 2026-11-28 — erd6mtopcu0 — Ana sayfa akışı
+
+- Takip Ettiklerin ve Sana Özel sekmeleri, JWT korumalı akış, sayfalama, yenileme ve hata/boş durumları eklendi.
+- Popülerlik için beğeni 1, yorum 2 ağırlığı ve saat bazında güncellik azalması seçildi. Mevcut PostCard ve beğeni/yorum işlemleri kullanıldı.
+- TypeScript, ESLint ve 27 frontend testi başarılı. 13 gönderi/etkileşim/akış entegrasyon testi gerçek geçici PostgreSQL ile başarılı. Web ve Android JavaScript paketleri derlendi. Tarayıcıda yerel test hesabıyla giriş, boş takip akışı, keşif gönderileri ve takip sonrası sekmeler arasında doğru filtreleme doğrulandı. Android cihaz üzerinde ekran testi yapılmadı.
+- Yeni bağımlılık veya migration eklenmedi. Güncel main kodunun bağımlılıkları için backend Docker imajı yeniden oluşturuldu.
+
 ## 2026-11-28 — Emir Peker
 
 ### Gönderi beğenileri ve yorumları
