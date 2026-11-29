@@ -387,6 +387,10 @@ Mevcut `e6b1937a42c0` şeması yeterlidir. Proje kökünde `docker compose up -d
 
 Bildirim (`ae63b7d491c2`) ve müzik profili (`5c7437e84d04`) migration dalları `d82e41b90c73` ile birleşir. Docker servisleri çalışırken `docker compose exec backend alembic upgrade head` komutunu uygulayın. Her iki özellik korunur; veritabanını sıfırlamayın.
 
+### Rozet kataloğu
+
+`docker compose exec backend alembic upgrade head` komutu, `62ed4e7a19f0` migration’ı ile **Plak Beşlisi**, **Yeşil Işık** ve **Ritmimi Buldum** rozetlerini `badges` tablosuna ekler. Aynı komut yeni bir veritabanında kataloğu kurar. Görseller ortak Supabase Storage projesinin public `badges` bucket’ından okunur.
+
 ## Ana sayfa akışı
 
 JWT korumalı GET /posts/feed isteği tab=following ile yalnız takip edilen kişilerin gönderilerini yeniden eskiye getirir. tab=for-you kendi gönderilerini ve takip edilen yazarları dışarıda bırakır. Mevcut veri modelindeki gönderiler herkese açıktır.

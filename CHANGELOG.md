@@ -24,6 +24,12 @@ Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. 
 - `GET /posts/liked` oturum sahibinin beğendiği şarkı gönderilerini en yeni beğeniden başlayarak sayfalı döndürüyor. Profildeki Beğenilenler sekmesi bu listeyi gösteriyor ve beğeni geri alındığında gönderiyi kaldırıyor. Talha, sekmenin uygulamada çalıştığını doğruladı. Yeni endpoint için otomatik backend entegrasyon testi çalıştırılmadı.
 - TypeScript, ESLint, 27 frontend testi ve Expo web derlemesi geçti. Web derlemesi Müzik DNA’sı tasarımıyla doğrulandı. Ana sayfa ve profil değişiklikleri ek migration, bağımlılık veya ortam değişkeni gerektirmiyor.
 
+### Rozet kataloğu
+
+- `62ed4e7a19f0` migration’ı Plak Beşlisi, Yeşil Işık ve Ritmimi Buldum rozetlerini Supabase görsel URL’leriyle `badges` tablosuna ekliyor. Aynı adla kayıt varsa mevcut rozet kimliği korunuyor.
+- Üç görsel URL’si HTTP 200 ve `image/png` döndürdü. Migration dosyasının Python sözdizimi kontrol edildi. Docker çalışmadığı için migration veritabanına uygulanmadı.
+- Ekip yerel Docker servisleri çalışırken `docker compose exec backend alembic upgrade head` komutunu uygulamalı. Yeni bağımlılık veya ortam değişkeni gerekmiyor.
+
 ## 2026-11-28 — erd6mtopcu0 — Ana sayfa akışı
 
 - Takip Ettiklerin ve Sana Özel sekmeleri, JWT korumalı akış, sayfalama, yenileme ve hata/boş durumları eklendi.
