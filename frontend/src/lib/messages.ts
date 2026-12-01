@@ -7,39 +7,44 @@ export interface ChatUser {
   profile_image_url: string | null;
 }
 
-export interface SongMessage {
+type MessageContent =
+  | { message_type: "song"; track: CatalogTrack; text_content: null }
+  | { message_type: "text"; track: null; text_content: string };
+
+export type ChatMessage = MessageContent & {
   id: string;
   sender_id: string;
   sent_at: string;
-  track: CatalogTrack;
-}
+};
 
 export interface Conversation {
   peer: ChatUser;
-  last_message: SongMessage;
+  last_message: ChatMessage;
   unread_count: number;
 }
 
-export interface SongRequest {
+export type MessageRequest = MessageContent & {
   id: string;
   sender: ChatUser;
   created_at: string;
-  track: CatalogTrack;
-}
+};
 
 interface OffsetPage<T> {
   items: T[];
   next_offset: number | null;
 }
 
-export interface SongHistory {
+interface ChatHistory {
   peer: ChatUser;
-  items: SongMessage[];
+  items: ChatMessage[];
   next_before: string | null;
 }
 
 export type RequestDecision = "accepted" | "rejected";
 export type MessageSection = "chats" | "requests";
+type SendContent =
+  | { message_type: "song"; spotify_track_id: string }
+  | { message_type: "text"; text_content: string };
 interface SendResult {
   id: string;
   status: "sent" | "pending" | RequestDecision;
@@ -88,22 +93,22 @@ async function request<T>(token: string, path: string, signal?: AbortSignal, met
 export const getConversations = (token: string, offset: number, signal?: AbortSignal) =>
   request<OffsetPage<Conversation>>(token, `?offset=${offset}`, signal);
 
-export const getSongRequests = (token: string, offset: number, signal?: AbortSignal) =>
-  request<OffsetPage<SongRequest>>(token, `/requests?offset=${offset}`, signal);
+export const getMessageRequests = (token: string, offset: number, signal?: AbortSignal) =>
+  request<OffsetPage<MessageRequest>>(token, `/requests?offset=${offset}`, signal);
 
 export const getMessageCounts = (token: string, signal?: AbortSignal) =>
-  request<{ pending_requests: number; unread_messages: number }>(token, "/counts", signal);
+  request<{ pending_requests: number; unread_messages: number; unread_conversations: number }>(token, "/counts", signal);
 
-export const getSongHistory = (token: string, peerId: string, before: string | null, signal?: AbortSignal) =>
-  request<SongHistory>(token, `/with/${encodeURIComponent(peerId)}${before ? `?before=${encodeURIComponent(before)}` : ""}`, signal);
+export const getChatHistory = (token: string, peerId: string, before: string | null, signal?: AbortSignal) =>
+  request<ChatHistory>(token, `/with/${encodeURIComponent(peerId)}${before ? `?before=${encodeURIComponent(before)}` : ""}`, signal);
 
-export const markSongHistoryRead = (token: string, peerId: string, through: string, signal?: AbortSignal) =>
+export const markChatRead = (token: string, peerId: string, through: string, signal?: AbortSignal) =>
   request<void>(token, `/with/${encodeURIComponent(peerId)}/read`, signal, "PATCH", { through });
 
-export const sendSong = (token: string, receiverId: string, trackId: string, requestId: string, signal?: AbortSignal) =>
+export const sendMessage = (token: string, receiverId: string, content: SendContent, requestId: string, signal?: AbortSignal) =>
   request<SendResult>(token, "", signal, "POST", {
-    receiver_id: receiverId, spotify_track_id: trackId, request_id: requestId,
+    receiver_id: receiverId, ...content, request_id: requestId,
   });
 
-export const decideSongRequest = (token: string, id: string, status: RequestDecision, signal?: AbortSignal) =>
+export const decideMessageRequest = (token: string, id: string, status: RequestDecision, signal?: AbortSignal) =>
   request<SendResult>(token, `/requests/${encodeURIComponent(id)}`, signal, "PATCH", { status });

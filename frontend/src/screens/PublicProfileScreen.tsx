@@ -23,7 +23,7 @@ export default function PublicProfileScreen({
   currentUserId,
   onBack,
   onList,
-  onSendSong,
+  onSendMessage,
   onChanged,
   onSessionExpired,
 }: {
@@ -33,7 +33,7 @@ export default function PublicProfileScreen({
   currentUserId: string;
   onBack: () => void;
   onList: (id: string, kind: FollowListKind) => void;
-  onSendSong: (peer: ChatUser) => void;
+  onSendMessage: (peer: ChatUser) => void;
   onChanged: (profile: PublicUserProfileRead) => void;
   onSessionExpired: () => void;
 }) {
@@ -159,10 +159,10 @@ export default function PublicProfileScreen({
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          onPress={() => onSendSong(profile)}
+          onPress={() => onSendMessage(profile)}
           style={({ pressed }) => [styles.follow, styles.following, pressed && { opacity: 0.7 }]}
         >
-          <Text style={styles.songLabel}>Şarkı gönder</Text>
+          <Text style={styles.songLabel}>Mesaj gönder</Text>
         </Pressable>
         </View>
       )}

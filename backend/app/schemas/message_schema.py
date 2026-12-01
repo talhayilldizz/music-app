@@ -1,17 +1,29 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.schemas.post_schema import CatalogTrack
 
 
-class SongSend(BaseModel):
+class MessageSend(BaseModel):
     model_config = ConfigDict(extra="forbid")
     request_id: UUID
     receiver_id: UUID
-    spotify_track_id: str = Field(pattern=r"^[A-Za-z0-9]{22}$")
+    message_type: Literal["song", "text"] = "song"
+    spotify_track_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9]{22}$")
+    text_content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)] | None = None
+
+    @model_validator(mode="after")
+    def validate_content(self) -> Self:
+        if self.message_type == "song" and (self.spotify_track_id is None or self.text_content is not None):
+            raise ValueError("Şarkı mesajı için yalnızca şarkı seçilmelidir.")
+        if self.message_type == "text" and (
+            self.text_content is None or "\x00" in self.text_content or self.spotify_track_id is not None
+        ):
+            raise ValueError("Yazılı mesaj için yalnızca metin girilmelidir.")
+        return self
 
 
 class SongSendResult(BaseModel):
@@ -30,24 +42,28 @@ class ChatUser(BaseModel):
     profile_image_url: str | None
 
 
-class SongMessageRead(BaseModel):
+class MessageContent(BaseModel):
+    message_type: Literal["song", "text"]
+    track: CatalogTrack | None
+    text_content: str | None
+
+
+class MessageRead(MessageContent):
     id: UUID
     sender_id: UUID
     sent_at: datetime
-    track: CatalogTrack
 
 
 class ConversationRead(BaseModel):
     peer: ChatUser
-    last_message: SongMessageRead
+    last_message: MessageRead
     unread_count: int
 
 
-class SongRequestRead(BaseModel):
+class SongRequestRead(MessageContent):
     id: UUID
     sender: ChatUser
     created_at: datetime
-    track: CatalogTrack
 
 
 class ConversationPage(BaseModel):
@@ -67,6 +83,7 @@ class SongRequestCount(BaseModel):
 class MessageCounts(BaseModel):
     pending_requests: int
     unread_messages: int
+    unread_conversations: int
 
 
 class SongReadBoundary(BaseModel):
@@ -76,5 +93,5 @@ class SongReadBoundary(BaseModel):
 
 class SongHistory(BaseModel):
     peer: ChatUser
-    items: list[SongMessageRead]
+    items: list[MessageRead]
     next_before: UUID | None

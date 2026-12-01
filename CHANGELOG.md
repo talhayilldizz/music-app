@@ -3,6 +3,20 @@
 Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. Yeni kayıtlar en üste, bu açıklamanın altına yazılır. Aynı gün aynı geliştiricinin değişiklikleri tek tarih/isim başlığı altında biriktirilir; her iş için yeni başlık açılmaz. Bu günlük Git commit mesajının yerine geçmez.
 
 
+## 2026-12-01 — Emir Peker
+
+### Mesajlaşma revizesi
+
+- Yazılı mesaj ve Spotify şarkısı aynı sohbet ekranından gönderiliyor. Profildeki Mesaj gönder sohbeti, sohbetin altındaki **+** ise Spotify aramasını açıyor. Gelen mesajlar solda, gidenler sağda, iki içerik türü aynı sayfalı geçmişte gösteriliyor.
+- Karşılıklı takibi veya kabul edilmiş isteği olan kullanıcılar doğrudan mesajlaşabiliyor. Diğer ilk gönderimler alıcının kararını bekliyor. Yeni istek ve ilk doğrudan gönderim Bildirimler’e düşüyor. Mevcut sohbette yeni gönderimler Mesajlar sayacında ve sohbet satırında görünüyor.
+- `b72e48a1c930` migration’ı iki mesaj tablosuna içerik türü ve metin alanlarını ekliyor. PostgreSQL kısıtı her kayıtta tek içerik türüne izin veriyor. Yerelde önceki şarkı mesajları ve istekler aynı kayıtlarla korundu. `alembic check` şema farkı bulmadı. Ekip proje kökünden `docker compose exec backend alembic upgrade head` çalıştırmalı. Yeni bağımlılık veya ortam değişkeni gerekmiyor.
+- 11 mesajlaşma testi, 12 takip ve bildirim testi, 33 frontend testi, TypeScript, ESLint ve Expo web export geçti. Geçici hesaplarla tarayıcıda ilk yazılı mesaj bildirimi, mevcut sohbete şarkı gönderimi, sayaçlar, mesaj sırası ve hizası, yazılı isteğe bildirimden ulaşıp kabul etme doğrulandı. Tarayıcı testi temsili Spotify verisi kullandı. Fiziksel cihaz testi yapılmadı.
+- Mesajlar sayacı her okunmamış sohbeti bir kez sayıyor ve bekleyen istekleri de ekliyor. Sohbet satırında **Yeni** işareti gösteriliyor. Mesajlar ve sohbet ekranlarından Yenile düğmesi kaldırıldı. Bu düzenleme ek migration gerektirmiyor.
+- Son sayaç düzenlemesinden sonra 12 mesajlaşma testi, 33 frontend testi, TypeScript, ESLint ve Expo web export geçti. Tarayıcıda aynı sohbete dört yazı ve bir şarkı gönderildiğinde Mesajlar ve Bildirimler’in birer göstermesi, sohbet açıldığında işaretin kalkması ve açık sohbete yeni mesajın otomatik gelmesi doğrulandı.
+- Sohbet satırı okunmamış mesaj sayısını gösteriyor. 9'u aşan sayılar **9+** olarak görünürken ana sayfadaki sayaç okunmamış sohbetleri sayıyor. Tarayıcıda iki sohbet için ana sayfada **2**, listede **9** ve **9+**, bir sohbet açılınca ana sayfada **1** doğrulandı. 33 frontend testi, TypeScript, ESLint ve Expo web export tekrar geçti.
+- Mesaj yazma alanı odaklanınca turuncu kenarlık gösteriyor ve odak ayrılınca normal rengine dönüyor. Tarayıcıda iki durum da doğrulandı. Paylaşım öncesinde 12 mesajlaşma testi, 12 takip ve bildirim testi, 33 frontend testi, TypeScript, ESLint, Expo web export ve yerel `alembic check` geçti.
+
+
 ## 2026-11-29 — Emir Peker
 
 ### Şarkı mesajı gönderme ve sohbet geçmişi

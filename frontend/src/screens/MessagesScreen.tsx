@@ -5,12 +5,12 @@ import TrackCard from "../components/posts/TrackCard";
 import { BackButton, SocialButton, SocialStatus, UserAvatar, socialStyles as s } from "../components/SocialUI";
 import { ApiError } from "../lib/auth";
 import {
-  decideSongRequest, getConversations, getSongRequests,
-  type ChatUser, type Conversation, type MessageSection, type RequestDecision, type SongRequest,
+  decideMessageRequest, getConversations, getMessageRequests,
+  type ChatUser, type Conversation, type MessageSection, type RequestDecision, type MessageRequest,
 } from "../lib/messages";
 import { palette } from "../lib/palette";
 
-type InboxRow = Conversation | SongRequest;
+type InboxRow = Conversation | MessageRequest;
 const rowId = (item: InboxRow) => "peer" in item ? item.peer.id : item.id;
 
 export default function MessagesScreen({
@@ -48,7 +48,7 @@ export default function MessagesScreen({
     setLoading(true);
     setError("");
     try {
-      const fetchPage = section === "chats" ? getConversations : getSongRequests;
+      const fetchPage = section === "chats" ? getConversations : getMessageRequests;
       const page = await fetchPage(token, offset, controller.signal);
       if (controller.signal.aborted) return;
       setItems((previous) => {
@@ -84,14 +84,14 @@ export default function MessagesScreen({
 
   useEffect(() => () => decision.current?.abort(), []);
 
-  async function resolve(item: SongRequest, status: RequestDecision) {
+  async function resolve(item: MessageRequest, status: RequestDecision) {
     if (decision.current) return;
     const controller = new AbortController();
     decision.current = controller;
     setResolving(item.id);
     setActionError("");
     try {
-      await decideSongRequest(token, item.id, status, controller.signal);
+      await decideMessageRequest(token, item.id, status, controller.signal);
       if (controller.signal.aborted) return;
       setItems((old) => (old.filter((row) => rowId(row) !== item.id)));
       onRequestsChanged();
@@ -113,9 +113,6 @@ export default function MessagesScreen({
       <View style={styles.header}>
         <BackButton onPress={onBack} />
         <Text accessibilityRole="header" style={styles.title}>Mesajlar</Text>
-        <Pressable accessibilityRole="button" disabled={busy} onPress={() => { setActionError(""); void load(0); }} style={styles.textButton}>
-          <Text style={styles.accent}>Yenile</Text>
-        </Pressable>
       </View>
       <View style={styles.tabs}>
         {(["chats", "requests"] as const).map((tab) => (
@@ -144,14 +141,14 @@ export default function MessagesScreen({
         data={items}
         keyExtractor={rowId}
         contentContainerStyle={styles.list}
-        ListEmptyComponent={!error && !busy ? <SocialStatus message={section === "chats" ? "Bir profilden şarkı göndererek sohbet başlatabilirsin." : "Bekleyen mesaj isteğin yok."} /> : undefined}
+        ListEmptyComponent={!error && !busy ? <SocialStatus message={section === "chats" ? "Bir profilden mesaj göndererek sohbet başlatabilirsin." : "Bekleyen mesaj isteğin yok."} /> : undefined}
         ListFooterComponent={loading || error ? <SocialStatus loading={loading} error={error} retry={() => void load(retryOffset.current)} /> : next !== null ? (
           <SocialButton label="Daha fazla göster" disabled={busy} onPress={() => void load(next)} />
         ) : undefined}
         renderItem={({ item }) => "peer" in item ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`@${item.peer.username}${item.unread_count ? `, ${item.unread_count} yeni mesaj` : ""}`}
+            accessibilityLabel={`@${item.peer.username}${item.unread_count > 0 ? `, ${item.unread_count} okunmamış mesaj` : ""}`}
             onPress={() => onOpenChat(item.peer)}
             style={[styles.card, styles.person, item.unread_count > 0 && styles.unread]}
           >
@@ -159,11 +156,13 @@ export default function MessagesScreen({
             <View style={styles.details}>
               <Text numberOfLines={1} style={s.name}>@{item.peer.username}</Text>
               <Text numberOfLines={1} style={[s.muted, item.unread_count > 0 && styles.unreadTitle]}>
-                {item.last_message.sender_id === viewerId ? "Sen: " : ""}{item.last_message.track.title}
+                {item.last_message.sender_id === viewerId ? "Sen: " : ""}{item.last_message.message_type === "song" ? item.last_message.track.title : item.last_message.text_content}
               </Text>
               <Text style={styles.date}>{new Date(item.last_message.sent_at).toLocaleString("tr-TR")}</Text>
             </View>
-            {item.unread_count > 0 && <Text style={styles.newBadge}>{item.unread_count > 99 ? "99+" : item.unread_count} yeni</Text>}
+            {item.unread_count > 0 && (
+              <Text style={styles.unreadBadge}>{item.unread_count > 9 ? "9+" : item.unread_count}</Text>
+            )}
           </Pressable>
         ) : (
           <View style={styles.card}>
@@ -174,7 +173,9 @@ export default function MessagesScreen({
                 <Text style={styles.date}>{new Date(item.created_at).toLocaleString("tr-TR")}</Text>
               </View>
             </View>
-            <TrackCard track={item.track} compact />
+            {item.message_type === "song" ? <TrackCard track={item.track} compact /> : (
+              <Text selectable style={styles.messageText}>{item.text_content}</Text>
+            )}
             <View style={styles.person}>
               <View style={styles.details}>
                 <SocialButton label="Kabul et" disabled={busy} onPress={() => void resolve(item, "accepted")} />
@@ -202,9 +203,10 @@ const styles = StyleSheet.create({
   card: { backgroundColor: palette.surface, padding: 14, borderRadius: 16, gap: 12 },
   unread: { backgroundColor: palette.surfaceAccent },
   unreadTitle: { color: palette.text, fontWeight: "700" },
-  newBadge: { color: palette.charcoal, backgroundColor: palette.accent, fontWeight: "700", fontSize: 12, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 10 },
+  unreadBadge: { color: palette.charcoal, backgroundColor: palette.accent, fontWeight: "700", fontSize: 12, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 10 },
   person: { flexDirection: "row", alignItems: "center", gap: 12 },
   details: { flex: 1, minWidth: 0, gap: 4 },
   date: { color: palette.subtle, fontSize: 11 },
+  messageText: { color: palette.text, fontSize: 15, lineHeight: 22 },
   textButton: { minHeight: 44, justifyContent: "center", paddingHorizontal: 10 },
 });

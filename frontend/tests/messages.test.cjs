@@ -23,7 +23,7 @@ function mock(fetch) {
   global.fetch = fetch;
 }
 
-test("song send retries use the same operation id and only the expected fields", async () => {
+test("text and song retries use the same operation id and only their content fields", async () => {
   const payloads = [];
   mock(async (url, options) => {
     assert.equal(url, "https://api.example.test/messages");
@@ -32,11 +32,15 @@ test("song send retries use the same operation id and only the expected fields",
     payloads.push(JSON.parse(options.body));
     return Response.json({ id: "operation", status: "pending" });
   });
-  for (let i = 0; i < 2; i++) {
-    assert.equal((await api.sendSong("app-token", "peer", "track", "operation")).status, "pending");
+  const song = { message_type: "song", spotify_track_id: "track" };
+  const text = { message_type: "text", text_content: "Selam!" };
+  for (const content of [song, song, text, text]) {
+    assert.equal((await api.sendMessage("app-token", "peer", content, "operation")).status, "pending");
   }
-  assert.deepEqual(payloads[0], { receiver_id: "peer", spotify_track_id: "track", request_id: "operation" });
+  assert.deepEqual(payloads[0], { receiver_id: "peer", ...song, request_id: "operation" });
   assert.deepEqual(payloads[0], payloads[1]);
+  assert.deepEqual(payloads[2], { receiver_id: "peer", ...text, request_id: "operation" });
+  assert.deepEqual(payloads[2], payloads[3]);
 });
 
 test("chats, incoming requests and history use their own pagination fields", async () => {
@@ -50,8 +54,8 @@ test("chats, incoming requests and history use their own pagination fields", asy
       : { items: [], next_offset: 40 });
   });
   assert.equal((await api.getConversations("jwt", 20)).next_offset, 40);
-  assert.equal((await api.getSongRequests("jwt", 20)).next_offset, 40);
-  assert.equal((await api.getSongHistory("jwt", "peer", "older?", undefined)).next_before, "next");
+  assert.equal((await api.getMessageRequests("jwt", 20)).next_offset, 40);
+  assert.equal((await api.getChatHistory("jwt", "peer", "older?", undefined)).next_before, "next");
   assert.deepEqual(paths, ["/messages?offset=20", "/messages/requests?offset=20", "/messages/with/peer?before=older%3F"]);
 });
 
@@ -62,17 +66,18 @@ test("request decisions preserve status and server conflict errors", async () =>
     assert.deepEqual(JSON.parse(options.body), { status: "rejected" });
     return Response.json({ detail: "Bu mesaj isteği daha önce sonuçlandı." }, { status: 409 });
   });
-  await assert.rejects(api.decideSongRequest("jwt", "operation", "rejected"), (error) =>
+  await assert.rejects(api.decideMessageRequest("jwt", "operation", "rejected"), (error) =>
     error instanceof ApiError && error.status === 409);
 });
 
-test("the home badge reads the authenticated pending and unread counts", async () => {
+test("the home badge can distinguish unread conversations from unread messages", async () => {
+  const counts = { pending_requests: 2, unread_messages: 5, unread_conversations: 1 };
   mock(async (url, options) => {
     assert.equal(url, "https://api.example.test/messages/counts");
     assert.equal(options.headers.Authorization, "Bearer jwt");
-    return Response.json({ pending_requests: 2, unread_messages: 1 });
+    return Response.json(counts);
   });
-  assert.deepEqual(await api.getMessageCounts("jwt"), { pending_requests: 2, unread_messages: 1 });
+  assert.deepEqual(await api.getMessageCounts("jwt"), counts);
 });
 
 test("the read operation sends only the last loaded message as the boundary", async () => {
@@ -82,7 +87,7 @@ test("the read operation sends only the last loaded message as the boundary", as
     assert.deepEqual(JSON.parse(options.body), { through: "loaded-song" });
     return new Response(null, { status: 204 });
   });
-  assert.equal(await api.markSongHistoryRead("jwt", "peer", "loaded-song"), undefined);
+  assert.equal(await api.markChatRead("jwt", "peer", "loaded-song"), undefined);
 });
 
 test("closing a chat cancels its outstanding history fetch", async () => {
@@ -90,7 +95,7 @@ test("closing a chat cancels its outstanding history fetch", async () => {
     signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true });
   }));
   const controller = new AbortController();
-  const promise = api.getSongHistory("jwt", "peer", null, controller.signal);
+  const promise = api.getChatHistory("jwt", "peer", null, controller.signal);
   controller.abort();
   await assert.rejects(promise, { name: "AbortError" });
 });
