@@ -16,8 +16,9 @@ const notificationMessages: Record<Notification["type"], string> = {
   spotify_connected: "Spotify hesabını bağladı.",
   post_like: "gönderini beğendi.",
   post_comment: "gönderine yorum yaptı.",
-  song_request: "sana bir şarkı isteği gönderdi.",
+  song_request: "sana bir mesaj isteği gönderdi.",
   song_message: "sana bir şarkı gönderdi.",
+  conversation_started: "seninle bir sohbet başlattı.",
 };
 
 type Props = {
@@ -95,7 +96,7 @@ export default function NotificationsScreen({
           onUnreadChanged();
         }
         if (item.type === "song_request") onOpenSongRequests();
-        else if (item.type === "song_message") {
+        else if (item.type === "song_message" || item.type === "conversation_started") {
           onOpenSongChat({ id: item.actor_id, username: item.username, profile_image_url: item.profile_image_url });
         }
         else onOpenProfile(item.actor_id);

@@ -383,24 +383,26 @@ Profil ve akış kartları frontend’deki ortak `PostCard` bileşenini kullanab
 
 Mevcut `e6b1937a42c0` şeması yeterlidir. Proje kökünde `docker compose up -d backend` ile backend’i başlatın ve Expo’yu yenileyin. Çalışan geliştirme servisi kodu otomatik yeniden yükler. Yeni migration, paket veya ortam değişkeni gerekmez. `docker compose run --rm --no-deps -T backend python tests/test_posts.py` beğeni ve yorum senaryolarını ayrı geçici PostgreSQL veritabanında çalıştırır.
 
-### Şarkı mesajları
+### Mesajlaşma
 
-Başka bir kullanıcının profilinden **Şarkı gönder** ile Spotify kataloğu açılır. Gönderimin ardından kısa bir onay gösterilir ve profil üzerinden başlatılan akış aynı profile döner. Karşılıklı takip veya kabul edilmiş bir mesaj isteği varsa şarkı doğrudan sohbet geçmişine eklenir. Diğer durumlarda şarkı **Ana Sayfa → Mesajlar → Gelen istekler** ekranında alıcının kararını bekler. Bildirimler’deki istek gelen isteklere, doğrudan şarkı bildirimi sohbete açılır. Ana sayfadaki Mesajlar sayacı okunmamış şarkılar ile bekleyen isteklerin toplamını gösterir. Sohbet satırında yeni şarkı sayısı, sohbet açılıp geçmiş yüklendiğinde azalır. Kabul edilen şarkı sohbetin ilk mesajı olarak kaydedilir ve iki kullanıcı birbirine şarkı gönderebilir. Ret kararı mesaj oluşturmaz.
+Başka bir kullanıcının profilindeki **Mesaj gönder** düğmesi sohbeti açar. Alttaki alan yazılı mesaj göndermek için kullanılır. **+** düğmesi Spotify şarkı aramasını açar. Karşılıklı takip veya kabul edilmiş bir mesaj isteği varsa içerik doğrudan sohbet geçmişine eklenir. Diğer durumlarda ilk içerik **Ana Sayfa → Mesajlar → Gelen istekler** ekranında alıcının kararını bekler. Alıcı isteği kabul ettiğinde içerik geçmişe girer ve iki taraf mesajlaşabilir. Ret kararı sohbet açmaz.
+
+Yeni istek Bildirimler’den Gelen istekler’e açılır. İlk doğrudan mesaj için **Sohbet başlattı** bildirimi sohbete açılır. Sohbet satırı o sohbetteki okunmamış mesaj sayısını gösterir. 9'u aşan sayılar **9+** olarak görünür. Ana sayfadaki Mesajlar sayacı her okunmamış sohbeti bir kez sayar ve bekleyen istekleri de ekler. Uygulama açıkken sayaçlar yaklaşık 10 saniyede bir güncellenir. Sohbet açılıp geçmiş yüklenince okunmamış mesajlar ve ilgili bildirimler okundu işaretlenir.
 
 | JWT gerektiren uç | Sözleşme |
 | --- | --- |
-| `POST /messages` | `receiver_id`, `spotify_track_id` ve UUID `request_id` ile gönderim yapar. `id` ve `status` döner. Aynı işlemi aynı kimlikle yeniden denemek yeni kayıt oluşturmaz. |
+| `POST /messages` | `receiver_id`, UUID `request_id` ve `message_type` alır. `song` için `spotify_track_id`, `text` için kırpıldığında 1–2000 karakter olan `text_content` gönderilir. Tür belirtilmezse eski şarkı istekleri `song` olarak işlenir. Yanıt `id` ve `status` döndürür. |
 | `GET /messages` | Son mesaja göre sıralı, `limit`, `offset` ve `next_offset` ile sayfalı sohbet listesi. Her sohbet kendi `unread_count` alanını döndürür. |
 | `GET /messages/requests` | Aynı sayfalama ile oturum sahibine gelen bekleyen istekler. |
 | `GET /messages/requests/count` | Oturum sahibinin bekleyen istek sayısını `count` alanında döndürür. |
-| `GET /messages/counts` | `pending_requests` ve `unread_messages` sayaçları. |
+| `GET /messages/counts` | `pending_requests`, `unread_messages` ve `unread_conversations` sayaçları. |
 | `PATCH /messages/requests/{request_id}` | Alıcı `status` alanında `accepted` veya `rejected` gönderir. Aynı karar güvenle tekrarlanabilir. |
-| `GET /messages/with/{peer_id}` | Oturum sahibi ile belirtilen kişi arasındaki mesajlar, en yeniden eskiye. Önceki sayfa için yanıttaki `next_before` değeri `before` olarak gönderilir. |
-| `PATCH /messages/with/{peer_id}/read` | `through` mesajına kadar o kişiden gelen şarkıları ve ilgili bildirimleri okundu işaretler. Daha yeni mesajlar okunmamış kalır. |
+| `GET /messages/with/{peer_id}` | Oturum sahibi ile belirtilen kişi arasındaki metin ve şarkılar, en yeniden eskiye. Önceki sayfa için yanıttaki `next_before` değeri `before` olarak gönderilir. |
+| `PATCH /messages/with/{peer_id}/read` | `through` mesajına kadar o kişiden gelen mesajları ve ilgili bildirimleri okundu işaretler. Daha yeni mesajlar okunmamış kalır. |
 
-Gönderim durumu `sent`, `pending`, `accepted` veya `rejected` olabilir. Aynı alıcıya ikinci bir bekleyen istek veya farklı bir işlemde aynı kimlik 409 döndürür. Kendine gönderim 422, alıcıya ait olmayan bir istek kimliği 404 döndürür. Şarkı bilgisi backend’de Spotify’dan doğrulanır. Doğrudan gönderim ve istek kabulü ortak `insert_song_message` işlemini kullanır. `song_messages.sent_at`, şarkının sohbet geçmişine girdiği zamandır.
+Gönderim durumu `sent`, `pending`, `accepted` veya `rejected` olabilir. Aynı içerik ve işlem kimliğiyle yapılan tekrar aynı sonucu döndürür. Aynı alıcıya ikinci bir bekleyen istek veya farklı bir işlemde aynı kimlik 409 döndürür. Kendine gönderim 422, alıcıya ait olmayan bir istek kimliği 404 döndürür. Şarkı bilgisi backend’de Spotify’dan doğrulanır. Okuma yanıtları `message_type`, `track` ve `text_content` alanlarını döndürür. İçeriğin türüne göre `track` veya `text_content` değerlerinden biri doludur.
 
-Proje kökünde `docker compose exec backend alembic upgrade head` çalıştırın. `f3b2a7936e14`, mesaj istekleri (`2e31d85c907a`) ve rozet kataloğu (`62ed4e7a19f0`) migration’larını birleştirir. `39d13a1d08ec`, `song_request` bildirim türünü ekler ve mevcut bekleyen istekler için bildirim oluşturur. `27df19ab436e`, `song_messages.read_at` ve `song_message` bildirim türünü ekler. Önceki doğrudan gönderimlerin okunma geçmişi bulunmadığı için bunlara ilk kez okunmamış bildirimi oluşturulur. Bu son sürüm geri alınırsa doğrudan şarkı bildirimleri ve okunma zamanları kaldırılır. `2e31d85c907a` geri alınırsa istek kayıtları silinir, sohbet mesajları mevcut `song_messages` tablosunda kalır. Yeni ortam değişkeni veya bağımlılık gerekmez.
+Proje kökünde `docker compose exec backend alembic upgrade head` çalıştırın. `b72e48a1c930`, `song_messages` ve `song_message_requests` tablolarına metin desteği ile içerik kısıtını, bildirimlere `conversation_started` türünü ekler. Önceki kayıtlar `song` türüyle korunur. Yazılı mesaj veya istek varsa önceki şemaya geri dönüş veri kaybını önlemek için durdurulur. Yeni ortam değişkeni veya bağımlılık gerekmez.
 
 `docker compose run --rm --no-deps -T backend python tests/test_messages.py` ayrı geçici PostgreSQL veritabanında mesaj ve istek senaryolarını çalıştırır. Spotify yanıtları testte temsili verilerle sağlanır.
 

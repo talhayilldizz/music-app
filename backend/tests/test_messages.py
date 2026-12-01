@@ -1,4 +1,4 @@
-"""Song chat integration tests against a disposable PostgreSQL database."""
+"""Chat integration tests against a disposable PostgreSQL database."""
 
 import os
 import unittest
@@ -47,6 +47,12 @@ class MessageTests(unittest.TestCase):
 
     def draft(self, receiver, track="B"):
         return {"request_id": str(uuid4()), "receiver_id": self.users[receiver]["id"], "spotify_track_id": track * 22}
+
+    def text_draft(self, receiver, content):
+        return {
+            "request_id": str(uuid4()), "receiver_id": self.users[receiver]["id"],
+            "message_type": "text", "text_content": content,
+        }
 
     def inbox(self, user, path=""):
         response = self.api(user, "GET", path)
@@ -150,7 +156,7 @@ class MessageTests(unittest.TestCase):
         self.assertEqual(notifications("b", "/unread-count").json()["count"], 0)
         self.assertEqual(self.api("a", "POST", "", json=self.draft("b")).json()["status"], "sent")
         self.assertEqual([row["type"] for row in notifications("b").json()["items"]], [
-            "song_message", "song_request", "song_request",
+            "song_request", "song_request",
         ])
 
     def test_direct_song_notification_and_unread_count_use_a_private_read_boundary(self):
@@ -159,7 +165,9 @@ class MessageTests(unittest.TestCase):
         first, last = self.draft("b"), self.draft("b", "C")
         for draft in (first, first, last):
             self.assertEqual(self.api("a", "POST", "", json=draft).json()["status"], "sent")
-        self.assertEqual(self.api("b", "GET", "/counts").json(), {"pending_requests": 0, "unread_messages": 2})
+        self.assertEqual(self.api("b", "GET", "/counts").json(), {
+            "pending_requests": 0, "unread_messages": 2, "unread_conversations": 1,
+        })
         self.assertEqual(self.api("a", "GET", "/counts").json()["unread_messages"], 0)
         self.assertEqual(self.inbox("b")[0]["unread_count"], 2)
         self.assertEqual(self.inbox("a")[0]["unread_count"], 0)
@@ -167,9 +175,9 @@ class MessageTests(unittest.TestCase):
         headers = self.users["b"]["headers"]
         def unread_notifications():
             rows = self.client.get("/notifications", headers=headers).json()["items"]
-            return [row["type"] for row in rows if row["read_at"] is None and row["type"] == "song_message"]
+            return [row["type"] for row in rows if row["read_at"] is None and row["type"] == "conversation_started"]
 
-        self.assertEqual(unread_notifications(), ["song_message", "song_message"])
+        self.assertEqual(unread_notifications(), ["conversation_started"])
         first_boundary = {"through": first["request_id"]}
         self.assertEqual(self.api("c", "PATCH", self.history_path("a") + "/read", json=first_boundary).status_code, 404)
         self.assertEqual(self.api("a", "PATCH", self.history_path("b") + "/read", json=first_boundary).status_code, 204)
@@ -179,11 +187,102 @@ class MessageTests(unittest.TestCase):
         for _ in range(2):
             self.assertEqual(self.api("b", "PATCH", read_path, json=first_boundary).status_code, 204)
         self.assertEqual(self.inbox("b")[0]["unread_count"], 1)
-        self.assertEqual(unread_notifications(), ["song_message"])
+        self.assertEqual(unread_notifications(), [])
         self.assertEqual(self.api("b", "PATCH", read_path, json={"through": last["request_id"]}).status_code, 204)
         self.assertEqual(self.api("b", "GET", "/counts").json()["unread_messages"], 0)
+        self.assertEqual(self.api("b", "GET", "/counts").json()["unread_conversations"], 0)
         self.assertEqual(self.inbox("b")[0]["unread_count"], 0)
         self.assertEqual(unread_notifications(), [])
+
+    def test_text_request_and_song_share_one_paginated_history(self):
+        text = self.text_draft("b", "  Selam!\nBir şarkı önerir misin?  ")
+        request_id = text["request_id"]
+        for _ in range(2):
+            self.assertEqual(self.api("a", "POST", "", json=text).json()["status"], "pending")
+        self.spotify.assert_not_called()
+        changed = {**text, "text_content": "Başka metin"}
+        self.assertEqual(self.api("a", "POST", "", json=changed).status_code, 409)
+        song = {**self.draft("b"), "request_id": request_id}
+        self.assertEqual(self.api("a", "POST", "", json=song).status_code, 409)
+        self.assertEqual(self.inbox("c", "/requests"), [])
+        [pending] = self.inbox("b", "/requests")
+        self.assertEqual(pending["message_type"], "text")
+        self.assertEqual(pending["text_content"], text["text_content"].strip())
+        self.assertIsNone(pending["track"])
+        decision = f"/requests/{request_id}"
+        self.assertEqual(self.api("c", "PATCH", decision, json={"status": "accepted"}).status_code, 404)
+        for _ in range(2):
+            self.assertEqual(self.api("b", "PATCH", decision, json={"status": "accepted"}).status_code, 200)
+        self.assertEqual(self.api("a", "POST", "", json=text).json()["status"], "accepted")
+        [conversation] = self.inbox("b")
+        self.assertEqual(conversation["last_message"]["text_content"], text["text_content"].strip())
+        self.assertEqual(conversation["unread_count"], 0)
+        answer = self.draft("a")
+        self.assertEqual(self.api("b", "POST", "", json=answer).json()["status"], "sent")
+        history = self.history_path("b")
+        first_page = self.api("a", "GET", history + "?limit=1").json()
+        self.assertEqual(first_page["items"][0]["message_type"], "song")
+        self.assertEqual(first_page["items"][0]["track"]["title"], "Track B")
+        self.assertIsNone(first_page["items"][0]["text_content"])
+        second_page = self.inbox("a", history + f"?before={first_page['next_before']}")
+        self.assertEqual([(item["id"], item["message_type"]) for item in second_page], [(request_id, "text")])
+        self.assertEqual(self.inbox("c", history), [])
+
+    def test_concurrent_text_and_song_notify_only_once_for_a_new_conversation(self):
+        self.follow("a", "b")
+        self.follow("b", "a")
+        text, song = self.text_draft("b", "Merhaba!"), self.draft("b")
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda draft: self.api("a", "POST", "", json=draft), (text, song)))
+        self.assertEqual([response.json()["status"] for response in results], ["sent", "sent"])
+        self.assertEqual(self.api("a", "POST", "", json=text).json()["status"], "sent")
+        self.assertEqual(self.inbox("b")[0]["unread_count"], 2)
+        rows = self.client.get("/notifications", headers=self.users["b"]["headers"]).json()["items"]
+        self.assertEqual(sum(row["type"] == "conversation_started" for row in rows), 1)
+        self.assertFalse(any(row["type"] == "song_message" for row in rows))
+
+    def test_badge_counts_each_unread_conversation_once(self):
+        for peer in ("a", "c"):
+            self.follow(peer, "b")
+            self.follow("b", peer)
+        drafts = [self.draft("b")] + [self.text_draft("b", f"Mesaj {i}") for i in range(4)]
+        for draft in drafts:
+            self.assertEqual(self.api("a", "POST", "", json=draft).json()["status"], "sent")
+        self.assertEqual(self.api("b", "GET", "/counts").json()["unread_conversations"], 1)
+        self.assertEqual(self.api("c", "POST", "", json=self.text_draft("b", "Başka sohbet")).json()["status"], "sent")
+        self.assertEqual(self.api("b", "GET", "/counts").json(), {
+            "pending_requests": 0, "unread_messages": 6, "unread_conversations": 2,
+        })
+        self.assertEqual(self.api(
+            "b", "PATCH", self.history_path("a") + "/read", json={"through": drafts[-1]["request_id"]},
+        ).status_code, 204)
+        self.assertEqual(self.api("b", "GET", "/counts").json(), {
+            "pending_requests": 0, "unread_messages": 1, "unread_conversations": 1,
+        })
+
+    def test_invalid_content_is_rejected_by_api_and_database(self):
+        for draft in (
+            self.text_draft("b", " \t\n"),
+            self.text_draft("b", "a" * 2001),
+            self.text_draft("b", "a\x00b"),
+            {**self.text_draft("b", "Merhaba"), "spotify_track_id": "B" * 22},
+            {**self.draft("b"), "text_content": "Merhaba"},
+        ):
+            self.assertEqual(self.api("a", "POST", "", json=draft).status_code, 422)
+        self.assertEqual(self.inbox("b", "/requests"), [])
+        self.spotify.assert_not_called()
+        for table in ("song_messages", "song_message_requests"):
+            for message_type, content in (("text", None), ("text", " \n\t"), ("song", "Merhaba"), ("song", None)):
+                with self.subTest(table=table, message_type=message_type, content=content):
+                    with self.assertRaises(psycopg.errors.CheckViolation):
+                        with psycopg.connect(fixtures.TEST_PG_URL) as db:
+                            db.execute(
+                                sql.SQL("""
+                                    INSERT INTO {} (id, sender_id, receiver_id, message_type, text_content)
+                                    VALUES (%s, %s, %s, %s, %s)
+                                """).format(sql.Identifier(table)),
+                                (uuid4(), self.users["a"]["id"], self.users["b"]["id"], message_type, content),
+                            )
 
     def test_recency_history_cursor_and_cross_pair_access(self):
         for peer in ("b", "c"):

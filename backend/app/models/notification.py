@@ -11,7 +11,8 @@ class Notification(Base):
     __tablename__ = "notifications"
     __table_args__ = (
         CheckConstraint(
-            "type IN ('follow', 'spotify_connected', 'post_like', 'post_comment', 'song_request', 'song_message')",
+            "type IN ('follow', 'spotify_connected', 'post_like', 'post_comment', "
+            "'song_request', 'song_message', 'conversation_started')",
             name="ck_notifications_type",
         ),
         UniqueConstraint("recipient_id", "type", "event_id", name="uq_notifications_recipient_event"),

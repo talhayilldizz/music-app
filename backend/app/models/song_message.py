@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, func, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, Text, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -23,6 +23,12 @@ class SongMessage(Base):
         CheckConstraint(
             "sender_id <> receiver_id",
             name="ck_song_messages_not_self",
+        ),
+        CheckConstraint(
+            "(message_type = 'song' AND track_id IS NOT NULL AND text_content IS NULL) OR "
+            "(message_type = 'text' AND track_id IS NULL AND text_content IS NOT NULL "
+            "AND text_content ~ '[^[:space:]]' AND char_length(text_content) <= 2000)",
+            name="ck_song_messages_content",
         ),
         Index(
             "ix_song_messages_sender_receiver_sent_at",
@@ -60,11 +66,12 @@ class SongMessage(Base):
         nullable=False,
     )
 
-    track_id: Mapped[uuid.UUID] = mapped_column(
+    track_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("tracks.id"),
-        nullable=False,
     )
+    message_type: Mapped[str] = mapped_column(String(4), server_default="song")
+    text_content: Mapped[str | None] = mapped_column(Text)
 
     sent_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -84,7 +91,7 @@ class SongMessage(Base):
         foreign_keys=[receiver_id],
     )
 
-    track: Mapped[Track] = relationship(
+    track: Mapped[Track | None] = relationship(
         back_populates="song_messages",
         foreign_keys=[track_id],
     )

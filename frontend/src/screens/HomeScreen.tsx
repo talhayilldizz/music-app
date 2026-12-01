@@ -16,12 +16,12 @@ type Props = {
   onSessionExpired: () => void;
 };
 
-export default function HomeScreen(props: Props & { pendingRequests: number; unreadMessages: number; onOpenMessages?: () => void }) {
+export default function HomeScreen(props: Props & { pendingRequests: number; unreadConversations: number; onOpenMessages?: () => void }) {
   const [tab, setTab] = useState<FeedTab>("following");
-  const { pendingRequests, unreadMessages, onOpenMessages } = props;
-  const messageBadge = pendingRequests + unreadMessages;
+  const { pendingRequests, unreadConversations, onOpenMessages } = props;
+  const messageBadge = pendingRequests + unreadConversations;
   const messagesLabel = ["Mesajlar"];
-  if (unreadMessages) messagesLabel.push(`${unreadMessages} okunmamış mesaj`);
+  if (unreadConversations) messagesLabel.push(`${unreadConversations} okunmamış sohbet`);
   if (pendingRequests) messagesLabel.push(`${pendingRequests} bekleyen istek`);
   return (
     <View style={styles.screen}>

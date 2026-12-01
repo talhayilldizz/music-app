@@ -78,9 +78,9 @@ def mark_all_read(connection: Connection, recipient_id: UUID) -> None:
         )
 
 
-def notify_song_event(
+def notify_message_event(
     cursor: Cursor, sender: UUID, receiver: UUID, event_id: UUID,
-    notification_type: Literal["song_request", "song_message"],
+    notification_type: Literal["song_request", "conversation_started"],
 ) -> None:
     cursor.execute(
         """

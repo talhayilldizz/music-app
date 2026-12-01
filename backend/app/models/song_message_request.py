@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, func, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, Text, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base
@@ -13,6 +13,12 @@ class SongMessageRequest(Base):
         CheckConstraint("sender_id <> receiver_id", name="ck_song_message_requests_not_self"),
         CheckConstraint(
             "status IN ('pending', 'accepted', 'rejected')", name="ck_song_message_requests_status"
+        ),
+        CheckConstraint(
+            "(message_type = 'song' AND track_id IS NOT NULL AND text_content IS NULL) OR "
+            "(message_type = 'text' AND track_id IS NULL AND text_content IS NOT NULL "
+            "AND text_content ~ '[^[:space:]]' AND char_length(text_content) <= 2000)",
+            name="ck_song_message_requests_content",
         ),
         Index(
             "uq_song_message_requests_pending_pair", "sender_id", "receiver_id",
@@ -28,6 +34,8 @@ class SongMessageRequest(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True)
     sender_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     receiver_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
-    track_id: Mapped[UUID] = mapped_column(ForeignKey("tracks.id"))
+    track_id: Mapped[UUID | None] = mapped_column(ForeignKey("tracks.id"))
+    message_type: Mapped[str] = mapped_column(String(4), server_default="song")
+    text_content: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(8), server_default="pending")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
