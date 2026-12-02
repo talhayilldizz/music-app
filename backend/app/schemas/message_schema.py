@@ -91,7 +91,16 @@ class SongReadBoundary(BaseModel):
     through: UUID
 
 
+class ChatStreak(BaseModel):
+    current_streak: int = 0
+    longest_streak: int = 0
+    viewer_sent_today: bool = False
+    peer_sent_today: bool = False
+    seconds_until_reset: int
+
+
 class SongHistory(BaseModel):
     peer: ChatUser
     items: list[MessageRead]
     next_before: UUID | None
+    streak: ChatStreak

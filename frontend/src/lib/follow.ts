@@ -8,6 +8,14 @@ export interface PublicUserRead {
   profile_image_url: string | null;
   is_following: boolean;
 }
+export interface ProfileBadge {
+  id: string;
+  name: string;
+  description: string | null;
+  icon_url: string | null;
+  earned_at: string | null;
+}
+
 export interface PublicUserProfileRead extends PublicUserRead {
   followers_count: number;
   following_count: number;
@@ -15,6 +23,7 @@ export interface PublicUserProfileRead extends PublicUserRead {
   spotify_profile_url: string | null;
   music_profile: MusicProfile | null;
   music_compatibility: number | null;
+  badges?: ProfileBadge[];
 }
 export type FollowListKind = "followers" | "following";
 export const PAGE_SIZE = 20;

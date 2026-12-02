@@ -53,23 +53,16 @@ class PostTests(unittest.TestCase):
 
         cls.client = TestClient(app)
         cls.addClassCleanup(cls.client.close)
-        cls.accounts = []
-        for _ in range(2):
-            name = "posts_" + uuid4().hex[:12]
-            payload = {
-                "username": name,
-                "email": name + "@example.com",
-                "password": "Test password 12345!",
-            }
-            assert cls.client.post("/auth/register", json=payload).status_code == 201
-            login = cls.client.post(
-                "/auth/login",
-                json={"email": payload["email"], "password": payload["password"]},
-            )
-            headers = {"Authorization": "Bearer " + login.json()["access_token"]}
-            cls.accounts.append(
-                (cls.client.get("/auth/me", headers=headers).json()["id"], headers)
-            )
+        cls.accounts = [cls.create_account() for _ in range(2)]
+
+    @classmethod
+    def create_account(cls):
+        name = "posts_" + uuid4().hex[:12]
+        credentials = {"email": name + "@example.com", "password": "Test password 12345!"}
+        assert cls.client.post("/auth/register", json={"username": name, **credentials}).status_code == 201
+        login = cls.client.post("/auth/login", json=credentials)
+        headers = {"Authorization": "Bearer " + login.json()["access_token"]}
+        return cls.client.get("/auth/me", headers=headers).json()["id"], headers
 
     def setUp(self):
         self.a, self.auth = self.accounts[0]
@@ -180,6 +173,33 @@ class PostTests(unittest.TestCase):
             {"user_id": self.b},
         ):
             self.assertEqual(self.publish(**fields).status_code, 422)
+
+    def test_fifth_post_awards_one_badge_and_deletion_keeps_it(self):
+        user_id, headers = self.create_account()
+        profile_path = f"/users/{user_id}"
+
+        def submit(request_id):
+            return self.client.post("/posts", headers=headers, json={
+                "request_id": request_id, "spotify_track_id": TRACK,
+            })
+
+        ids = [str(uuid4()) for _ in range(5)]
+        for request_id in ids[:3]:
+            self.assertEqual(submit(request_id).status_code, 201)
+        own_badges = self.client.get(profile_path, headers=headers).json()["badges"]
+        self.assertEqual(len(own_badges), 3)
+        self.assertTrue(all(badge["earned_at"] is None for badge in own_badges))
+        self.assertEqual(self.client.get(profile_path, headers=self.other).json()["badges"], [])
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual([response.status_code for response in pool.map(submit, ids[3:])], [201, 201])
+        self.assertEqual(submit(ids[4]).status_code, 201)
+        earned = self.client.get(profile_path, headers=self.other).json()["badges"]
+        self.assertEqual([badge["name"] for badge in earned], ["Plak Beşlisi"])
+        self.assertTrue(earned[0]["earned_at"])
+        self.assertTrue(earned[0]["icon_url"].endswith("/post_5.png"))
+        self.assertEqual(self.client.delete(f"/posts/{ids[4]}", headers=headers).status_code, 204)
+        self.assertEqual(self.client.get(profile_path, headers=self.other).json()["badges"], earned)
 
     def test_persist_retry_dedup_delete(self):
         request_id = str(uuid4())

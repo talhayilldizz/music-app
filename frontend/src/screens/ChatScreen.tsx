@@ -8,7 +8,7 @@ import SongPicker from "../components/messages/SongPicker";
 import TrackCard from "../components/posts/TrackCard";
 import { BackButton, SocialButton, SocialStatus, socialStyles as s } from "../components/SocialUI";
 import { ApiError } from "../lib/auth";
-import { getChatHistory, markChatRead, sendMessage, type ChatUser, type ChatMessage } from "../lib/messages";
+import { getChatHistory, markChatRead, sendMessage, type ChatUser, type ChatMessage, type ChatStreak } from "../lib/messages";
 import { palette } from "../lib/palette";
 import { newRequestId, type CatalogTrack } from "../lib/posts";
 
@@ -27,6 +27,7 @@ export default function ChatScreen({ token, viewerId, peer, fromProfile, unreadM
   const [text, setText] = useState("");
   const [isTextFocused, setIsTextFocused] = useState(false);
   const [items, setItems] = useState<ChatMessage[]>([]);
+  const [streak, setStreak] = useState<ChatStreak | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -49,6 +50,7 @@ export default function ChatScreen({ token, viewerId, peer, fromProfile, unreadM
     try {
       const page = await getChatHistory(token, peer.id, before, controller.signal);
       if (controller.signal.aborted) return;
+      setStreak(page.streak ?? null);
       setItems((current) => before === null ? page.items : [...current, ...page.items]);
       setNext(page.next_before);
       if (before === null && page.items.length && AppState.currentState === "active") {
@@ -94,6 +96,14 @@ export default function ChatScreen({ token, viewerId, peer, fromProfile, unreadM
     });
     return () => subscription.remove();
   }, [load]);
+
+  useEffect(() => {
+    if (!streak) return;
+    const timer = setTimeout(() => {
+      if (AppState.currentState === "active") void load(null);
+    }, (streak.seconds_until_reset + 1) * 1000);
+    return () => clearTimeout(timer);
+  }, [load, streak]);
 
   useEffect(() => {
     if (!receipt) return;
@@ -166,6 +176,18 @@ export default function ChatScreen({ token, viewerId, peer, fromProfile, unreadM
         <BackButton onPress={onBack} />
         <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>@{peer.username}</Text>
       </View>
+      {streak && (
+        <View style={styles.streakCard}>
+          <View style={styles.streakHeader}>
+            <Ionicons name="flame-outline" size={19} color={palette.accent} />
+            <Text style={styles.streakTitle}>Şarkı serisi · {streak.current_streak} gün</Text>
+            <Text style={styles.streakRecord}>En uzun {streak.longest_streak} gün</Text>
+          </View>
+          <Text style={s.muted}>
+            Bugün · Sen {streak.viewer_sent_today ? "gönderdin" : "henüz göndermedin"} · Karşı taraf {streak.peer_sent_today ? "gönderdi" : "henüz göndermedi"}
+          </Text>
+        </View>
+      )}
       <FlatList
         style={styles.history}
         contentContainerStyle={styles.list}
@@ -260,6 +282,10 @@ const styles = StyleSheet.create({
   screen: { flex: 1, padding: 20, gap: 12 },
   header: { flexDirection: "row", alignItems: "center", gap: 10 },
   title: { flex: 1, fontSize: 22, fontWeight: "700", color: palette.text },
+  streakCard: { gap: 5, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: palette.surface },
+  streakHeader: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
+  streakTitle: { color: palette.text, fontWeight: "700", flexGrow: 1 },
+  streakRecord: { color: palette.mint, fontSize: 12 },
   textButton: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start", paddingHorizontal: 8 },
   accent: { color: palette.accent, fontWeight: "700" },
   history: { flex: 1 },

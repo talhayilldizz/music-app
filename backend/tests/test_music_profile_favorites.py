@@ -60,12 +60,21 @@ class MusicFavoriteTests(unittest.TestCase):
 
     def test_manual_catalog_is_reused_and_first_three_are_referenced(self):
         artists, tracks = self.catalog()
+        public_path = f"/users/{self.users['a']['id']}"
+        other_headers = self.users["b"]["headers"]
+        self.analysis.side_effect = HTTPException(502, "Test API failure")
+        self.assertEqual(self.submit(artists, tracks).status_code, 502)
+        self.assertEqual(self.client.get(public_path, headers=other_headers).json()["badges"], [])
+        self.analysis.side_effect = None
+
         response = self.submit(artists, tracks)
         self.assertEqual(response.status_code, 200, response.text)
         result = response.json()
         self.assertEqual([a["id"] for a in result["favorite_artists"]], [a.id for a in artists[:3]])
         self.assertEqual([t["id"] for t in result["favorite_tracks"]], [t.id for t in tracks[:3]])
         self.assertEqual(self.read()["favorite_tracks"], result["favorite_tracks"])
+        badges = self.client.get(public_path, headers=other_headers).json()["badges"]
+        self.assertEqual([badge["name"] for badge in badges], ["Ritmimi Buldum"])
 
         with patch("app.controllers.music_profile_controller.get_artist") as get_artist, \
              patch("app.controllers.music_profile_controller.get_track") as get_track:
@@ -88,9 +97,9 @@ class MusicFavoriteTests(unittest.TestCase):
             ).fetchall()
             self.assertEqual([row[0] for row in linked], [t.id for t in tracks[:3]])
 
-        public_path = f"/users/{self.users['a']['id']}"
-        other_headers = self.users["b"]["headers"]
-        self.assertIsNone(self.client.get(public_path, headers=other_headers).json()["music_profile"])
+        public_profile = self.client.get(public_path, headers=other_headers).json()
+        self.assertEqual(public_profile["badges"], badges)
+        self.assertIsNone(public_profile["music_profile"])
         self.client.post(f"/users/{self.users['b']['id']}/follow", headers=self.headers)
         self.client.post(f"/users/{self.users['a']['id']}/follow", headers=other_headers)
         public = self.client.get(public_path, headers=other_headers).json()["music_profile"]

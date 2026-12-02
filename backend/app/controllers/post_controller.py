@@ -1,6 +1,11 @@
+from uuid import UUID, uuid4
+
 from fastapi import HTTPException
-from psycopg import Connection
+from psycopg import Connection, Cursor
+
+from app.controllers.badge_controller import award_badges
 from app.controllers.catalog_controller import TRACK_JSON, save_catalog
+from app.controllers.notification_controller import notify_post_owner
 from app.schemas.post_schema import (
     CommentCreate,
     CommentCreated,
@@ -12,8 +17,7 @@ from app.schemas.post_schema import (
     PostRead,
 )
 from app.services.spotify.catalog import get_track
-from uuid import UUID, uuid4
-from app.controllers.notification_controller import notify_post_owner
+
 # Separate indexed aggregates avoid multiplying likes by comments or artists.
 # The viewer is independent of the post author.
 ENGAGEMENT_SQL = """
@@ -46,14 +50,19 @@ def validate_retry(post: PostRead, user_id: UUID, data: PostCreate) -> PostRead:
     return post
 
 
+def lock_post_count(cursor: Cursor, user_id: UUID) -> None:
+    cursor.execute("SELECT pg_advisory_xact_lock(hashtext('post-badge-count'), hashtext(%s))", (str(user_id),))
+
+
 def create_post(connection: Connection, user_id: UUID, data: PostCreate) -> PostRead:
     existing = read_post(connection, data.request_id, user_id)
     if existing:
         return validate_retry(existing, user_id, data)
     # Never persist client supplied titles, artists or artwork.
     track = get_track(data.spotify_track_id)
-    _, track_ids = save_catalog(connection, [], [track])
     with connection.cursor() as cursor:
+        lock_post_count(cursor, user_id)
+        _, track_ids = save_catalog(connection, [], [track])
         cursor.execute(
             """
             INSERT INTO posts (id, user_id, track_id, caption) VALUES (%s, %s, %s, %s)
@@ -61,6 +70,9 @@ def create_post(connection: Connection, user_id: UUID, data: PostCreate) -> Post
         """,
             (data.request_id, user_id, track_ids[track.id], data.caption),
         )
+        if cursor.rowcount == 1:
+            cursor.execute("SELECT count(*) AS total FROM posts WHERE user_id = %s", (user_id,))
+            award_badges(cursor, user_id, "post_count", cursor.fetchone()["total"])
     return validate_retry(read_post(connection, data.request_id, user_id), user_id, data)
 
 
@@ -134,6 +146,7 @@ def list_liked_posts(
 
 def delete_post(connection: Connection, user_id: UUID, post_id: UUID) -> None:
     with connection.cursor() as cursor:
+        lock_post_count(cursor, user_id)
         cursor.execute("SELECT user_id FROM posts WHERE id = %s FOR UPDATE", (post_id,))
         post = cursor.fetchone()
         if not post:

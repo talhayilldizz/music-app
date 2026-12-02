@@ -3,6 +3,22 @@
 Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. Yeni kayıtlar en üste, bu açıklamanın altına yazılır. Aynı gün aynı geliştiricinin değişiklikleri tek tarih/isim başlığı altında biriktirilir; her iş için yeni başlık açılmaz. Bu günlük Git commit mesajının yerine geçmez.
 
 
+## 2026-12-02 — Talha Yıldız
+
+### Karşılıklı şarkı serisi
+
+- İstanbul saatine göre aynı takvim gününde iki taraf da en az bir şarkı gönderdiğinde seri bir gün artıyor. Bekleyen şarkı isteği kabul edildiği gün sayılıyor. Sohbet ekranında mevcut seri, en uzun seri ve iki tarafın bugünkü gönderim durumu gösteriliyor.
+- `a6c4b2e98d31` migration’ı mevcut şarkı geçmişinden günlük alışverişleri ve seri değerlerini hesaplıyor. Yerel veritabanına uygulandı. Ekip proje kökünde `docker compose exec backend alembic upgrade head` çalıştırmalı. Yeni bağımlılık veya ortam değişkeni gerekmiyor.
+- Geçici PostgreSQL’de 15 mesajlaşma testi geçti. Gece yarısı, atlanan gün, korunan en uzun seri, eşzamanlı gönderim, geçmiş şarkıların aktarımı ve metin mesajlarının seri dışında kalması doğrulandı. TypeScript, ESLint, 33 frontend testi ve Expo web derlemesi geçti. Sohbet ekranı cihazda veya tarayıcıda denenmedi.
+
+### Profil rozetleri
+
+- Plak Beşlisi beş kayıtlı şarkı gönderisinde, Yeşil Işık başarılı Spotify bağlantısında, Ritmimi Buldum ilk tamamlanan Müzik DNA’sı analizinde veriliyor. Rozetler `user_badges` tablosuna bir kez yazılıyor ve gönderi silme veya bağlantıyı kaldırma sonucunda geri alınmıyor.
+- Profil başlığında kullanıcı adının yanında sadece kazanılmış rozetlerin Supabase görselleri eşit boyutlu çerçeveler içinde gösteriliyor. Dar ekranda rozetler alt satıra geçebiliyor. Görsele dokununca rozetin adı ve açıklaması açılıyor.
+- Spotify ve Müzik DNA’sı bölümlerine ayrı React anahtarları verildi. Profil verisi yüklenirken Spotify kartının tekrarlanmasına yol açan anahtar çakışması giderildi. Rozet verisi gelmeden önce ve geldikten sonra profil bileşenlerinin tekil anahtarları doğrulandı.
+- Mevcut başarıları `user_badges` tablosuna yazan `2c7f149de603` migration’ı yerelde uygulandı. Ekip `docker compose exec backend alembic upgrade head` çalıştırmalı. Yeni bağımlılık veya ortam değişkeni gerekmiyor.
+- Geçici PostgreSQL’de 3 gönderi, 12 takip/Spotify ve 5 Müzik DNA’sı testi geçti. TypeScript, ESLint, 33 frontend testi ve Expo web derlemesi geçti. Profilin görsel kontrolü tarayıcıda veya cihazda yapılmadı.
+
 ## 2026-12-01 — Emir Peker
 
 ### Mesajlaşma revizesi

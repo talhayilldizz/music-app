@@ -34,10 +34,19 @@ interface OffsetPage<T> {
   next_offset: number | null;
 }
 
+export interface ChatStreak {
+  current_streak: number;
+  longest_streak: number;
+  viewer_sent_today: boolean;
+  peer_sent_today: boolean;
+  seconds_until_reset: number;
+}
+
 interface ChatHistory {
   peer: ChatUser;
   items: ChatMessage[];
   next_before: string | null;
+  streak?: ChatStreak;
 }
 
 export type RequestDecision = "accepted" | "rejected";
