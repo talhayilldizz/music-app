@@ -1,6 +1,7 @@
 import ProfilePosts from "../components/posts/ProfilePosts";
+import ProfileBadges from "../components/ProfileBadges";
 import MusicProfileSection, { MusicProfileScores } from "../components/MusicProfileSection";
-import { getPublicProfile, type FollowListKind, type PublicUserProfileRead } from "../lib/follow";
+import { getPublicProfile, type FollowListKind, type ProfileBadge, type PublicUserProfileRead } from "../lib/follow";
 import { BackButton, SocialStatus, SuccessNotice } from "../components/SocialUI";
 import BrandLogo from "../components/BrandLogo";
 import SpotifyConnectionCard from "../components/spotify/SpotifyConnectionCard";
@@ -8,7 +9,7 @@ import PublicSpotifyCard from "../components/spotify/PublicSpotifyCard";
 import { ApiError, type AuthUser } from "../lib/auth";
 import { palette } from "../lib/palette";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
@@ -60,6 +61,7 @@ interface ProfileScreenProps {
   onList?: (id: string, kind: FollowListKind) => void;
   publicSpotify?: Pick<PublicUserProfileRead, "spotify_connected" | "spotify_profile_url">;
   publicMusicProfile?: PublicUserProfileRead["music_profile"];
+  publicBadges?: ProfileBadge[];
   musicCompatibility?: PublicUserProfileRead["music_compatibility"];
 }
 
@@ -71,12 +73,6 @@ const TABS: { key: ProfileTab; label: string }[] = [
   { key: "likes", label: "Beğenilenler" },
 ];
 
-const DEMO_BADGES = [
-  { symbol: "✦", label: "7 Gün Serisi" },
-  { symbol: "♫", label: "İlk Parça" },
-  { symbol: "★", label: "Trend Avcısı" },
-];
-
 export default function ProfileScreen({
   profile,
   onEdit, onBack, action, notice, listsDisabled,
@@ -86,6 +82,7 @@ export default function ProfileScreen({
   token, userId, socialRevision, onList,
   publicSpotify,
   publicMusicProfile,
+  publicBadges,
   musicCompatibility,
 }: ProfileScreenProps) {
   const [postTotal, setPostTotal] = useState<number | null>(null);
@@ -93,6 +90,7 @@ export default function ProfileScreen({
   const [counts, setCounts] = useState<PublicUserProfileRead | null>(null);
   const [countsError, setCountsError] = useState("");
   const [countsAttempt, setCountsAttempt] = useState(0);
+  const refreshProfileDetails = useCallback(() => setCountsAttempt(attempt => attempt + 1), []);
   useEffect(() => {
     if (!token || !userId) return;
     const controller = new AbortController();
@@ -104,7 +102,7 @@ export default function ProfileScreen({
       else setCountsError(error instanceof Error ? error.message : "Takip sayıları yüklenemedi.");
     });
     return () => controller.abort();
-  }, [token, userId, socialRevision, countsAttempt, onLogout]);
+  }, [token, userId, socialRevision, postsRevision, countsAttempt, onLogout]);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<ProfileTab>("posts");
@@ -228,12 +226,12 @@ export default function ProfileScreen({
                   MÜZİKLE KENDİN OL
                 </Text>
 
-                <Text
-                  style={styles.username}
-                  numberOfLines={1}
-                >
-                  {profile.username}
-                </Text>
+                <View style={styles.usernameRow}>
+                  <Text style={styles.username} numberOfLines={1}>
+                    {profile.username}
+                  </Text>
+                  <ProfileBadges badges={isPublic ? publicBadges : counts?.badges} />
+                </View>
 
                 <Text
                   style={styles.handle}
@@ -318,41 +316,14 @@ export default function ProfileScreen({
           </View>
           <MusicProfileScores profile={publicMusicProfile} />
         </>}
-        {!isPublic && <>
-        <SpotifyConnectionCard key={token ?? "preview"} token={token} onSessionExpired={onLogout} />
-        {/* ROZETLER */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>
-            Küçük başarılar, büyük ritimler
-          </Text>
-
-          <Text style={styles.demoLabel}>
-            Örnek veriler
-          </Text>
-        </View>
-
-        <View style={styles.badgesRow}>
-          {DEMO_BADGES.map((badge) => (
-            <View
-              key={badge.label}
-              style={styles.badgeCard}
-            >
-              <View style={styles.badgeMedallion}>
-                <Text style={styles.badgeSymbol}>{badge.symbol}</Text>
-              </View>
-              <Text
-                style={styles.badgeLabel}
-                numberOfLines={1}
-              >
-                {badge.label}
-              </Text>
-            </View>
-          ))}
-        </View>
-
-        <MusicProfileSection key={token ?? "preview"} token={token} onSessionExpired={onLogout} />
-
-        </>}
+        {!isPublic && (
+          <SpotifyConnectionCard key={`spotify:${token ?? "preview"}`} token={token} onSessionExpired={onLogout}
+            onConnected={refreshProfileDetails} />
+        )}
+        {!isPublic && (
+          <MusicProfileSection key={`music-profile:${token ?? "preview"}`} token={token} onSessionExpired={onLogout}
+            onAnalysisComplete={refreshProfileDetails} />
+        )}
 
         {/* GONDERI SEKMELERI */}
         <View style={styles.tabs}>
@@ -619,7 +590,6 @@ const styles = StyleSheet.create({
   coverTitle: { color: palette.text, fontSize: 18, lineHeight: 26, letterSpacing: -0.3, fontWeight: "600" },
   bannerLogo: { position: "absolute", right: 12, top: 10, width: "30%", height: 144 },
   profileBody: { padding: 20 },
-  badgeMedallion: { width: 40, height: 40, borderRadius: 20, backgroundColor: palette.surfaceAccent, alignItems: "center", justifyContent: "center" },
   container: {
     flex: 1,
     backgroundColor: palette.charcoal,
@@ -703,6 +673,7 @@ const styles = StyleSheet.create({
   },
   identityText: {
     flex: 1,
+    minWidth: 0,
     paddingTop: 46,
   },
   identityCaption: {
@@ -712,7 +683,14 @@ const styles = StyleSheet.create({
     letterSpacing: 1.2,
     marginBottom: 5,
   },
+  usernameRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 8,
+  },
   username: {
+    maxWidth: "100%",
     color: palette.text,
     fontSize: 25,
     letterSpacing: -0.8,
@@ -789,38 +767,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     flex: 1,
   },
-  demoLabel: {
-    color: palette.subtle,
-    fontSize: 10,
-  },
-
-  // ROZETLER
-  badgesRow: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  badgeCard: {
-    flex: 1,
-    minWidth: 0,
-    backgroundColor: palette.surface,
-    borderWidth: 1,
-    borderColor: palette.border,
-    borderRadius: 18,
-    paddingVertical: 18,
-    paddingHorizontal: 5,
-    alignItems: "center",
-    gap: 7,
-  },
-  badgeSymbol: {
-    color: palette.peach,
-    fontSize: 20,
-  },
-  badgeLabel: {
-    color: palette.muted,
-    fontSize: 10,
-    textAlign: "center",
-  },
-
   // GONDERI SEKMELERI
   tabs: {
     flexDirection: "row",

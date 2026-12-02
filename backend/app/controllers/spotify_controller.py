@@ -5,6 +5,7 @@ from fastapi import HTTPException
 from psycopg import Connection
 from psycopg.errors import UniqueViolation
 
+from app.controllers.badge_controller import award_badges
 from app.controllers.notification_controller import notify_spotify_followers
 from app.schemas.spotify_schema import (
     SpotifyAuthorizationRead,
@@ -263,8 +264,10 @@ def complete_spotify_connection(
                     )
 
                     saved_account = cursor.fetchone()
-                    if saved_account is not None and is_new_connection:
-                        notify_spotify_followers(cursor, user_id, saved_account["id"])
+                    if saved_account is not None:
+                        award_badges(cursor, user_id, "spotify_connected")
+                        if is_new_connection:
+                            notify_spotify_followers(cursor, user_id, saved_account["id"])
 
         except UniqueViolation:
             raise HTTPException(

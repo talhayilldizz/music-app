@@ -5,11 +5,12 @@ import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "rea
 import { useSpotifyConnection } from "../../hooks/useSpotifyConnection";
 import { palette } from "../../lib/palette";
 
-export default function SpotifyConnectionCard({ token, onSessionExpired }: {
+export default function SpotifyConnectionCard({ token, onSessionExpired, onConnected }: {
   token?: string;
   onSessionExpired?: () => void;
+  onConnected?: () => void;
 }) {
-  const spotify = useSpotifyConnection(token, onSessionExpired);
+  const spotify = useSpotifyConnection(token, onSessionExpired, onConnected);
   const [confirming, setConfirming] = useState(false);
   const connected = spotify.connection?.connected === true;
   const busy = spotify.action !== null;

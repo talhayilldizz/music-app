@@ -46,9 +46,10 @@ export function MusicProfileScores({ profile }: { profile: MusicProfile }) {
   );
 }
 
-export default function MusicProfileSection({ token, onSessionExpired }: {
+export default function MusicProfileSection({ token, onSessionExpired, onAnalysisComplete }: {
   token?: string;
   onSessionExpired?: () => void;
+  onAnalysisComplete?: () => void;
 }) {
   const [profile, setProfile] = useState<MusicProfile | null>(null);
   const [loading, setLoading] = useState(!!token);
@@ -118,6 +119,7 @@ export default function MusicProfileSection({ token, onSessionExpired }: {
       setProfile(result);
       setManual(false);
       setMessage("Müzik profilin güncellendi.");
+      onAnalysisComplete?.();
     } catch (error) {
       if (signal.aborted) return;
       if (error instanceof ApiError && error.status === 401) onSessionExpired?.();

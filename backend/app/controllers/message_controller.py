@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -5,6 +6,7 @@ from psycopg import Connection, Cursor
 
 from app.controllers.catalog_controller import TRACK_JSON, save_catalog
 from app.controllers.notification_controller import mark_song_request_read, notify_message_event
+from app.controllers.streak_controller import read_chat_streak, record_song_exchange
 from app.schemas.message_schema import (
     ChatUser,
     ConversationPage,
@@ -50,9 +52,12 @@ def insert_message(
         INSERT INTO song_messages (id, sender_id, receiver_id, track_id, message_type, text_content, sent_at, read_at)
         SELECT %s, %s, %s, %s, %s, %s, received_at, CASE WHEN %s THEN received_at END
         FROM (SELECT clock_timestamp() AS received_at) t
+        RETURNING sent_at
         """,
         (message_id, sender, receiver, track, message_type, content, recipient_read),
     )
+    if message_type == "song":
+        record_song_exchange(cursor, sender, receiver, cursor.fetchone()["sent_at"])
 
 
 def send_message(connection: Connection, sender: UUID, data: MessageSend) -> SongSendResult:
@@ -296,4 +301,8 @@ def song_history(connection: Connection, viewer: UUID, peer: UUID, limit: int, b
             params,
         )
         rows = cursor.fetchall()
-    return SongHistory(peer=user, items=rows[:limit], next_before=rows[limit - 1]["id"] if len(rows) > limit else None)
+        streak = read_chat_streak(cursor, viewer, peer, datetime.now(UTC))
+    return SongHistory(
+        peer=user, items=rows[:limit], next_before=rows[limit - 1]["id"] if len(rows) > limit else None,
+        streak=streak,
+    )

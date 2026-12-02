@@ -3,6 +3,7 @@ from uuid import UUID
 
 from psycopg import Connection
 
+from app.controllers.badge_controller import award_badges
 from app.controllers.catalog_controller import TRACK_JSON, read_catalog, save_catalog
 from app.controllers.spotify_controller import get_valid_access_token
 from app.schemas.music_profile_schema import (
@@ -146,6 +147,7 @@ def analyze_music_profile(
                     "INSERT INTO music_profile_tracks (music_profile_id, track_id, position) VALUES (%s, %s, %s)",
                     (profile_id, track_ids[track.id], position),
                 )
+            award_badges(cursor, user_id, "music_dna_completed")
         saved = get_music_profile(connection, user_id)
         return MusicAnalysisCompleted(
             status="completed", scores=saved.scores, comment=saved.comment,

@@ -8,7 +8,7 @@ import {
   type SpotifyConnection,
 } from "../lib/spotify";
 
-export function useSpotifyConnection(token?: string, onSessionExpired?: () => void) {
+export function useSpotifyConnection(token?: string, onSessionExpired?: () => void, onConnected?: () => void) {
   const [connection, setConnection] = useState<SpotifyConnection | null>(null);
   const [checking, setChecking] = useState(!!token);
   const [action, setAction] = useState<"connect" | "disconnect" | null>(null);
@@ -16,6 +16,7 @@ export function useSpotifyConnection(token?: string, onSessionExpired?: () => vo
   const [notice, setNotice] = useState("");
   const [pendingUntil, setPendingUntil] = useState<number | null>(null);
   const pendingRef = useRef<number | null>(null);
+  const previouslyConnected = useRef<boolean | null>(null);
   const statusRequest = useRef<AbortController | null>(null);
   const actionRequest = useRef<AbortController | null>(null);
 
@@ -40,6 +41,8 @@ export function useSpotifyConnection(token?: string, onSessionExpired?: () => vo
       if (controller.signal.aborted) return;
       setError("");
       setConnection(result);
+      if (result.connected && previouslyConnected.current !== true) onConnected?.();
+      previouslyConnected.current = result.connected;
       if (result.connected && (!pendingRef.current || result.spotify_profile_url)) {
         if (pendingRef.current) setNotice("Spotify hesabın bağlandı.");
         updatePending(null);
@@ -56,7 +59,7 @@ export function useSpotifyConnection(token?: string, onSessionExpired?: () => vo
         setChecking(false);
       }
     });
-  }, [token, reportError, updatePending]);
+  }, [token, reportError, updatePending, onConnected]);
 
   useEffect(() => {
     void refresh();
@@ -157,6 +160,7 @@ export function useSpotifyConnection(token?: string, onSessionExpired?: () => vo
       await disconnectSpotify(token, controller.signal);
       if (controller.signal.aborted) return;
       setConnection({ connected: false, spotify_user_id: null, spotify_profile_url: null, connected_at: null });
+      previouslyConnected.current = false;
       updatePending(null);
       setNotice("Spotify bağlantın kaldırıldı.");
     } catch (caught) {

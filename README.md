@@ -397,7 +397,7 @@ Yeni istek Bildirimler’den Gelen istekler’e açılır. İlk doğrudan mesaj 
 | `GET /messages/requests/count` | Oturum sahibinin bekleyen istek sayısını `count` alanında döndürür. |
 | `GET /messages/counts` | `pending_requests`, `unread_messages` ve `unread_conversations` sayaçları. |
 | `PATCH /messages/requests/{request_id}` | Alıcı `status` alanında `accepted` veya `rejected` gönderir. Aynı karar güvenle tekrarlanabilir. |
-| `GET /messages/with/{peer_id}` | Oturum sahibi ile belirtilen kişi arasındaki metin ve şarkılar, en yeniden eskiye. Önceki sayfa için yanıttaki `next_before` değeri `before` olarak gönderilir. |
+| `GET /messages/with/{peer_id}` | Oturum sahibi ile belirtilen kişi arasındaki metin ve şarkılar, en yeniden eskiye. Önceki sayfa için yanıttaki `next_before` değeri `before` olarak gönderilir. `streak` alanı mevcut ve en uzun seriyi, iki tarafın bugünkü gönderim durumunu ve gece yarısına kalan saniyeyi döndürür. |
 | `PATCH /messages/with/{peer_id}/read` | `through` mesajına kadar o kişiden gelen mesajları ve ilgili bildirimleri okundu işaretler. Daha yeni mesajlar okunmamış kalır. |
 
 Gönderim durumu `sent`, `pending`, `accepted` veya `rejected` olabilir. Aynı içerik ve işlem kimliğiyle yapılan tekrar aynı sonucu döndürür. Aynı alıcıya ikinci bir bekleyen istek veya farklı bir işlemde aynı kimlik 409 döndürür. Kendine gönderim 422, alıcıya ait olmayan bir istek kimliği 404 döndürür. Şarkı bilgisi backend’de Spotify’dan doğrulanır. Okuma yanıtları `message_type`, `track` ve `text_content` alanlarını döndürür. İçeriğin türüne göre `track` veya `text_content` değerlerinden biri doludur.
@@ -406,6 +406,12 @@ Proje kökünde `docker compose exec backend alembic upgrade head` çalıştır�
 
 `docker compose run --rm --no-deps -T backend python tests/test_messages.py` ayrı geçici PostgreSQL veritabanında mesaj ve istek senaryolarını çalıştırır. Spotify yanıtları testte temsili verilerle sağlanır.
 
+### Karşılıklı şarkı serisi
+
+İki kullanıcı `Europe/Istanbul` saatine göre aynı takvim gününde birbirine en az bir şarkı gönderirse o gün tamamlanır. Şarkı isteği kabul edildiği gün sayılır. Seri, bir gün tamamlanmadan geçtiğinde sıfırlanır ve sonraki tamamlanan gün yeniden 1’den başlar. Sohbet ekranı iki tarafın bugünkü durumunu ve en uzun seriyi gösterir.
+
+Proje kökünde `docker compose exec backend alembic upgrade head` çalıştırın. `a6c4b2e98d31` migration’ı daha önce gönderilmiş şarkılardan günlük alışverişleri ve seri değerlerini hesaplar. Yeni bağımlılık veya ortam değişkeni gerekmez.
+
 ### Bildirim ve müzik profili migration birleştirmesi
 
 Bildirim (`ae63b7d491c2`) ve müzik profili (`5c7437e84d04`) migration dalları `d82e41b90c73` ile birleşir. Docker servisleri çalışırken `docker compose exec backend alembic upgrade head` komutunu uygulayın. Her iki özellik korunur; veritabanını sıfırlamayın.
@@ -413,6 +419,10 @@ Bildirim (`ae63b7d491c2`) ve müzik profili (`5c7437e84d04`) migration dalları 
 ### Rozet kataloğu
 
 `docker compose exec backend alembic upgrade head` komutu, `62ed4e7a19f0` migration’ı ile **Plak Beşlisi**, **Yeşil Işık** ve **Ritmimi Buldum** rozetlerini `badges` tablosuna ekler. Aynı komut yeni bir veritabanında kataloğu kurar. Görseller ortak Supabase Storage projesinin public `badges` bucket’ından okunur.
+
+**Plak Beşlisi** profilinde beş yayımlanmış şarkı gönderisi olduğunda, **Yeşil Işık** Spotify hesabını bağladığında, **Ritmimi Buldum** ise ilk Müzik DNA’sı analizini tamamladığında kazanılır. Her rozet kullanıcıya bir kez verilir. Kazanılan rozet, bir gönderi silindiğinde veya Spotify bağlantısı kaldırıldığında profilde kalır.
+
+Profil başlığı kazanılmış rozetlerin görsellerini gösterir. Görsele dokununca rozetin adı ve açıklaması açılır. `GET /users/{user_id}` yanıtındaki `badges` alanı kendi profilinde katalog ve kazanma durumunu, diğer profillerde kazanılmış rozetleri döndürür. `2c7f149de603` migration’ı kayıtlardaki mevcut başarılara rozet verir. Ekip güncel kodu aldıktan sonra proje kökünde `docker compose exec backend alembic upgrade head` çalıştırmalı.
 
 ## Ana sayfa akışı
 

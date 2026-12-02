@@ -9,6 +9,7 @@ from app.schemas.follow_schema import SuggestedUserRead, UserSuggestionsRead
 from app.schemas.music_profile_schema import GenreScores, MusicProfileRead
 from app.services.spotify.profile import normalize_spotify_profile_url
 from app.services.music_compatibility import calculate_music_compatibility
+from app.controllers.badge_controller import list_profile_badges
 from app.controllers.music_profile_controller import MUSIC_FAVORITES_SELECT
 
 
@@ -251,6 +252,8 @@ def get_public_profile(
             (current_user_id, user_id),
         )
         profile = cursor.fetchone()
+        if profile is not None:
+            profile["badges"] = list_profile_badges(cursor, user_id, include_unearned=current_user_id == user_id)
 
     if profile is None:
         raise HTTPException(

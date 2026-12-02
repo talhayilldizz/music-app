@@ -3,13 +3,15 @@
 import os
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from unittest.mock import patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import psycopg
 from alembic import command
 from fastapi import HTTPException
 from psycopg import sql
+from psycopg.rows import dict_row
 
 import test_follow as fixtures
 
@@ -23,6 +25,8 @@ class MessageTests(unittest.TestCase):
         with psycopg.connect(fixtures.TEST_PG_URL) as db:
             db.execute("DELETE FROM song_message_requests")
             db.execute("DELETE FROM song_messages")
+            db.execute("DELETE FROM daily_exchanges")
+            db.execute("DELETE FROM streaks")
             db.execute("DELETE FROM notifications")
             db.execute("DELETE FROM follows")
             db.execute("DELETE FROM auth_rate_limits")
@@ -65,6 +69,96 @@ class MessageTests(unittest.TestCase):
     def follow(self, follower, followed):
         response = self.client.post(f"/users/{self.users[followed]['id']}/follow", headers=self.users[follower]["headers"])
         self.assertEqual(response.status_code, 204, response.text)
+
+    def test_streak_requires_delivered_songs_and_counts_concurrent_replies_once(self):
+        first = self.draft("b")
+        self.assertEqual(self.api("a", "POST", "", json=first).json()["status"], "pending")
+        path = self.history_path("b")
+        self.assertFalse(self.api("a", "GET", path).json()["streak"]["viewer_sent_today"])
+        decision = f"/requests/{first['request_id']}"
+        self.assertEqual(self.api("b", "PATCH", decision, json={"status": "accepted"}).status_code, 200)
+        self.assertEqual(self.api("b", "POST", "", json=self.text_draft("a", "nice song")).status_code, 200)
+        streak = self.api("a", "GET", path).json()["streak"]
+        self.assertTrue(streak["viewer_sent_today"])
+        self.assertFalse(streak["peer_sent_today"])
+        self.assertEqual(streak["current_streak"], 0)
+
+        reply = self.draft("a")
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            responses = list(pool.map(
+                lambda payload: self.api("b", "POST", "", json=payload), [reply, reply, self.draft("a", "C")],
+            ))
+        self.assertEqual([response.status_code for response in responses], [200, 200, 200])
+        for user, peer in (("a", "b"), ("b", "a")):
+            streak = self.api(user, "GET", self.history_path(peer)).json()["streak"]
+            self.assertEqual((streak["current_streak"], streak["longest_streak"]), (1, 1))
+            self.assertTrue(streak["viewer_sent_today"] and streak["peer_sent_today"])
+        self.assertEqual(self.api("c", "GET", path).json()["streak"]["longest_streak"], 0)
+
+    def test_streak_uses_istanbul_midnight_and_keeps_longest_after_a_gap(self):
+        from app.controllers.streak_controller import read_chat_streak, record_song_exchange
+
+        a, b = (UUID(self.users[key]["id"]) for key in ("a", "b"))
+
+        def at(day, hour, minute=0):
+            return datetime(2026, 9, day, hour, minute, tzinfo=UTC)
+
+        with psycopg.connect(fixtures.TEST_PG_URL, row_factory=dict_row) as db, db.cursor() as cursor:
+            record_song_exchange(cursor, a, b, at(1, 20, 59))
+            before_midnight = read_chat_streak(cursor, a, b, at(1, 20, 59))
+            self.assertEqual(before_midnight.seconds_until_reset, 60)
+            self.assertTrue(before_midnight.viewer_sent_today)
+            record_song_exchange(cursor, b, a, at(1, 21))
+            after_midnight = read_chat_streak(cursor, a, b, at(1, 21))
+            self.assertEqual(after_midnight.current_streak, 0)
+            self.assertFalse(after_midnight.viewer_sent_today)
+            self.assertTrue(after_midnight.peer_sent_today)
+
+            record_song_exchange(cursor, a, b, at(2, 10))
+            record_song_exchange(cursor, a, b, at(3, 10))
+            record_song_exchange(cursor, b, a, at(3, 11))
+            self.assertEqual(read_chat_streak(cursor, a, b, at(4, 10)).current_streak, 2)
+            expired = read_chat_streak(cursor, a, b, at(4, 21))
+            self.assertEqual((expired.current_streak, expired.longest_streak), (0, 2))
+
+            record_song_exchange(cursor, a, b, at(5, 10))
+            record_song_exchange(cursor, b, a, at(5, 11))
+            restarted = read_chat_streak(cursor, a, b, at(5, 12))
+            self.assertEqual((restarted.current_streak, restarted.longest_streak), (1, 2))
+
+    def test_streak_migration_backfills_existing_song_history(self):
+        from alembic.migration import MigrationContext
+        from alembic.operations import Operations
+        from alembic.script import ScriptDirectory
+
+        from app.database.session import engine
+
+        self.follow("a", "b")
+        self.follow("b", "a")
+        with patch("app.controllers.message_controller.record_song_exchange"):
+            messages = [
+                ("a", self.draft("b"), datetime(2026, 9, 1, 20, 58, tzinfo=UTC)),
+                ("b", self.draft("a"), datetime(2026, 9, 1, 20, 59, tzinfo=UTC)),
+                ("a", self.draft("b"), datetime(2026, 9, 1, 21, 0, tzinfo=UTC)),
+                ("b", self.text_draft("a", "hello"), datetime(2026, 9, 1, 21, 1, tzinfo=UTC)),
+            ]
+            for user, payload, _ in messages:
+                self.assertEqual(self.api(user, "POST", "", json=payload).status_code, 200)
+        with psycopg.connect(fixtures.TEST_PG_URL) as db:
+            with db.cursor() as cursor:
+                cursor.executemany(
+                    "UPDATE song_messages SET sent_at = %s WHERE id = %s",
+                    [(sent_at, payload["request_id"]) for _, payload, sent_at in messages],
+                )
+
+        migration = ScriptDirectory.from_config(fixtures.migration_config()).get_revision("a6c4b2e98d31")
+        with engine.begin() as connection, Operations.context(MigrationContext.configure(connection)):
+            migration.module.upgrade()
+
+        with psycopg.connect(fixtures.TEST_PG_URL) as db:
+            totals = db.execute("SELECT current_streak, longest_streak, last_completed_date FROM streaks").fetchone()
+            self.assertEqual((totals[0], totals[1], totals[2].isoformat()), (1, 1, "2026-09-01"))
+            self.assertEqual(db.execute("SELECT count(*) FROM daily_exchanges").fetchone()[0], 2)
 
     def test_mutual_follow_sends_directly_and_retry_reuses_message(self):
         self.follow("a", "b")

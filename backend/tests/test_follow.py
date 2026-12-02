@@ -91,6 +91,7 @@ class FollowAPITests(unittest.TestCase):
 
         with psycopg.connect(TEST_PG_URL) as conn:
             conn.execute("DELETE FROM notifications")
+            conn.execute("DELETE FROM user_badges")
             conn.execute("DELETE FROM follows")
             conn.execute("DELETE FROM spotify_oauth_states")
             conn.execute("DELETE FROM spotify_accounts")
@@ -298,6 +299,7 @@ class FollowAPITests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         public = self.client.get(f"/users/{a['id']}", headers=b["headers"]).json()
         self.assertTrue(public["spotify_connected"])
+        self.assertEqual([badge["name"] for badge in public["badges"]], ["Yeşil Işık"])
         self.assertEqual(public["spotify_profile_url"], "https://open.spotify.com/user/public-test-user")
         self.assertNotIn("test-access", str(public))
         self.assertNotIn("test-refresh", str(public))
@@ -336,12 +338,16 @@ class FollowAPITests(unittest.TestCase):
         self.assertEqual(refreshed.status_code, 200, refreshed.text)
         updated = self.client.get(f"/users/{a['id']}", headers=b["headers"]).json()
         self.assertEqual(updated["spotify_profile_url"], public["spotify_profile_url"])
+        self.assertEqual(updated["badges"], public["badges"])
 
         for follower in (b, c):
             items = self.client.get("/notifications", headers=follower["headers"]).json()["items"]
             self.assertEqual([(item["actor_id"], item["type"]) for item in items], [(a["id"], "spotify_connected")])
         actor_items = self.client.get("/notifications", headers=a["headers"]).json()["items"]
         self.assertTrue(all(item["type"] == "follow" for item in actor_items))
+        self.assertEqual(self.client.delete("/spotify/disconnect", headers=a["headers"]).status_code, 204)
+        after_disconnect = self.client.get(f"/users/{a['id']}", headers=b["headers"]).json()
+        self.assertEqual(after_disconnect["badges"], public["badges"])
 
     def test_notification_paging_and_read_ownership(self):
         a, b, c = (self.users[key] for key in ("a", "b", "c"))

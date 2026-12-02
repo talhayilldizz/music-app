@@ -1,4 +1,5 @@
 
+from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -18,6 +19,14 @@ class PublicUserRead(BaseModel):
     is_following: bool
 
 
+class ProfileBadgeRead(BaseModel):
+    id: UUID
+    name: str
+    description: str | None
+    icon_url: str | None
+    earned_at: datetime | None
+
+
 class PublicUserProfileRead(PublicUserRead):
     """Bir kullanıcının herkese açık profil detayları."""
 
@@ -27,6 +36,7 @@ class PublicUserProfileRead(PublicUserRead):
     spotify_profile_url: str | None = None
     music_profile: MusicProfileRead | None = None
     music_compatibility: int | None = Field(default=None, ge=0, le=100)
+    badges: list[ProfileBadgeRead] = Field(default_factory=list)
 
 
 class SuggestedUserRead(PublicUserRead):
