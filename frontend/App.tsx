@@ -10,6 +10,7 @@ import HomeScreen from "./src/screens/HomeScreen";
 import ComingSoonScreen from "./src/screens/ComingSoonScreen";
 import MessagesScreen from "./src/screens/MessagesScreen";
 import ChatScreen from "./src/screens/ChatScreen";
+import AccountSettingsScreen, { type AccountSettingsSection } from "./src/screens/AccountSettingsScreen";
 import { getMessageCounts, type ChatUser, type MessageSection } from "./src/lib/messages";
 import { palette } from "./src/lib/palette";
 import { TabSwipeContext } from "./src/lib/TabSwipeContext";
@@ -37,6 +38,7 @@ type SocialRoute =
   | { kind: "profile"; userId: string }
   | { kind: "list"; userId: string; list: FollowListKind }
   | { kind: "messages"; section: MessageSection }
+  | { kind: "settings"; section: AccountSettingsSection }
   | { kind: "chat"; peer: ChatUser; fromProfile: boolean };
 type AppScreen = "login" | "register" | "profile-preview";
 
@@ -56,6 +58,7 @@ export default function App() {
   const openList = (userId: string, list: FollowListKind) => setRoutes(old => [...old, { kind: "list", userId, list }]);
   const openMessages = (section: MessageSection) => setRoutes(old => [...old, { kind: "messages", section }]);
   const openChat = (peer: ChatUser, fromProfile = false) => setRoutes(old => [...old, { kind: "chat", peer, fromProfile }]);
+  const openSettings = (section: AccountSettingsSection) => setRoutes(old => [...old, { kind: "settings", section }]);
   const goBack = useCallback(() => setRoutes(old => old.slice(0, -1)), []);
   useEffect(() => {
     if (!routes.length) return;
@@ -256,7 +259,7 @@ export default function App() {
                   />
                 </View>
               )}
-              {session && routes.map((entry, index) => (
+              {session && !isEditing && routes.map((entry, index) => (
                 <View key={index} style={{ flex: 1, display: index === routes.length - 1 ? "flex" : "none" }}>
                   {entry.kind === "profile" ? (
                     <PublicProfileScreen postsRevision={postsRevision} token={session.token} userId={entry.userId} currentUserId={session.user.id} onBack={goBack} onList={openList} onSendMessage={(peer) => openChat(peer, true)} onChanged={(updated) => {
@@ -267,12 +270,16 @@ export default function App() {
                     <FollowListScreen revision={entry.userId === session.user.id && entry.list === "following" ? socialRevision : 0} followStates={followStates} ownFollowing={entry.userId === session.user.id && entry.list === "following"} token={session.token} userId={entry.userId} kind={entry.list} onBack={goBack} onOpenProfile={openProfile} onSessionExpired={handleLogout} />
                   ) : entry.kind === "messages" ? (
                     <MessagesScreen token={session.token} viewerId={session.user.id} active={index === routes.length - 1} initialSection={entry.section} pendingRequests={pendingRequests} unreadMessages={unreadMessages} onBack={goBack} onOpenChat={openChat} onRequestsChanged={refreshUnread} onSessionExpired={handleLogout} />
+                  ) : entry.kind === "settings" ? (
+                    <AccountSettingsScreen section={entry.section} session={session} onBack={goBack} notice={profileNotice}
+                      onOpen={openSettings} onEditProfile={() => { setProfileNotice(""); setIsEditing(true); }}
+                      onSessionEnded={handleLogout} />
                   ) : (
                     <ChatScreen token={session.token} viewerId={session.user.id} peer={entry.peer} fromProfile={entry.fromProfile} unreadMessages={unreadMessages} onBack={goBack} onMessagesRead={refreshUnread} onSessionExpired={handleLogout} />
                   )}
                 </View>
               ))}
-              {route ? null : isEditing ? (
+              {isEditing ? (
                 <EditProfileScreen
                   initialValues={displayedProfile}
                   token={session?.token}
@@ -288,12 +295,13 @@ export default function App() {
                   onSessionExpired={handleLogout}
                   onCancel={() => setIsEditing(false)}
                 />
-              ) : activeTab === "profile" ? (
+              ) : route ? null : activeTab === "profile" ? (
                 <ProfileScreen
                   profile={profileData}
                   postsRevision={postsRevision}
                   notice={profileNotice}
                   onEdit={() => { setProfileNotice(""); setIsEditing(true); }}
+                  onSettings={session ? () => openSettings("menu") : undefined}
                   onLogout={handleLogout}
                   onProfileLoaded={handleProfileLoaded}
                   token={session?.token}

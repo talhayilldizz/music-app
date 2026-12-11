@@ -258,6 +258,8 @@ Kayıt/giriş ve current_user akışı Psycopg ile elle yazılmış parametreli 
 - `GET /auth/me`: İmzayı, claim'leri, kullanıcıyı ve iptal edilmemiş DB oturumunu doğrular.
 - `POST /auth/logout`: Bearer token'a ait oturumu hemen iptal eder.
 - `POST /auth/logout-all`: Giriş yapmış kullanıcının mevcut tüm oturumlarını iptal eder. Daha sonra yapılan yeni bir giriş yeni oturum açabilir.
+- `POST /auth/change-password` oturum sahibinin `current_password` ve `new_password` alanlarını alır. Başarılı değişiklik 204 döndürür ve tüm oturumları kapatır.
+- `POST /auth/delete-account` oturum sahibinin `current_password` alanını ve `confirm: true` onayını alır. Başarılı silme 204 döndürür. Yanlış mevcut şifre iki işlemde de 403 döndürür.
 
 Token'ın yalnız cihazdan silinmesi yerine logout endpoint'i çağrılmalıdır. İptal, sonraki isteklerde geçerlidir; halihazırda işlemekte olan bir isteği geri alamaz. Eski, oturum kaydı olmadan üretilmiş JWT'ler reddedilir; tekrar giriş gerekir. Refresh token henüz yoktur, token süresi dolunca tekrar giriş yapılır. Frontend token'ı cihazın güvenli saklama alanında tutmalı, loglamamalıdır.
 
@@ -331,6 +333,14 @@ Auth yanıtları `no-store` ile döner; doğrulama hataları ham parola girdisin
 
 Testler `backend/tests/test_auth_security.py` dosyasındadır. `requirements-dev.txt` bağımlılıklarını yüklemiş backend ortamında `python tests/test_auth_security.py` çalıştırılır. Test DB rolü CREATEDB yetkisi gerektirir. Script benzersiz isimli ayrı test DB'si oluşturur, mevcut migration'ları orada uygular, test sonunda yalnız bu DB'yi siler. Gerçek uygulama verileri üzerinde test kayıtları oluşturmaz.
 
+
+## Hesap ayarları
+
+**Profil → Ayarlar** üzerinden hesap bilgileri düzenlenebilir, şifre değiştirilebilir, oturum kapatılabilir ve hesap silinebilir. Şifre değiştirme ve hesap silme mevcut şifreyle doğrulanır. Silme ekranı işlemin kapsamını gösterir ve kullanıcıdan kalıcı silmeyi onaylamasını ister.
+
+Silme, hesabın uygulama veritabanındaki oturumlarını, profilini, Spotify bağlantısını, gönderilerini, yorumlarını, beğenilerini, takiplerini, mesaj isteklerini ve iki taraflı sohbetlerini tek işlemde kaldırır. Hesaba ait gönderilere yapılan yorum ve beğeniler de kaldırılır. Hesapla bağlantılı seri, rozet ve bildirim kayıtları temizlenir. Spotify şarkı kataloğu ve diğer kullanıcıların bağımsız gönderileri korunur. Supabase profil görsellerinin dosya temizliği depolama tarafında ayrıca yönetilir.
+
+`f51bb8c9140a` migration’ını uygulamak için proje kökünden `docker compose exec backend alembic upgrade head` çalıştırın. Migration yalnızca yabancı anahtarların silme davranışını değiştirir. Silinen hesap ve içerik bu migration geri alınarak kurtarılamaz. Yeni bağımlılık veya ortam değişkeni gerekmez.
 
 ## Spotify şarkı arama ve müzik gönderileri
 

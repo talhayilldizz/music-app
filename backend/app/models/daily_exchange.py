@@ -42,7 +42,7 @@ class DailyExchange(Base):
 
     streak_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("streaks.id"),
+        ForeignKey("streaks.id", ondelete="CASCADE"),
         nullable=False,
     )
 

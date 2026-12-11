@@ -32,8 +32,8 @@ class SongMessageRequest(Base):
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
-    sender_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
-    receiver_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    sender_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    receiver_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     track_id: Mapped[UUID | None] = mapped_column(ForeignKey("tracks.id"))
     message_type: Mapped[str] = mapped_column(String(4), server_default="song")
     text_content: Mapped[str | None] = mapped_column(Text)

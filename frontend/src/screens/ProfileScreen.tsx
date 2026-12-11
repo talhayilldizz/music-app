@@ -6,7 +6,7 @@ import { BackButton, SocialStatus, SuccessNotice } from "../components/SocialUI"
 import BrandLogo from "../components/BrandLogo";
 import SpotifyConnectionCard from "../components/spotify/SpotifyConnectionCard";
 import PublicSpotifyCard from "../components/spotify/PublicSpotifyCard";
-import { ApiError, type AuthUser } from "../lib/auth";
+import { ApiError, getAccount, type AuthUser } from "../lib/auth";
 import { palette } from "../lib/palette";
 
 import { useCallback, useEffect, useState } from "react";
@@ -14,8 +14,6 @@ import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import {
-  ActivityIndicator,
-  Alert,
   Image,
   Modal,
   Pressable,
@@ -45,6 +43,7 @@ export interface ProfileData {
 interface ProfileScreenProps {
   profile: ProfileData;
   onEdit?: () => void;
+  onSettings?: () => void;
   onBack?: () => void;
   action?: React.ReactNode;
   notice?: string;
@@ -75,7 +74,7 @@ const TABS: { key: ProfileTab; label: string }[] = [
 
 export default function ProfileScreen({
   profile,
-  onEdit, onBack, action, notice, listsDisabled,
+  onEdit, onSettings, onBack, action, notice, listsDisabled,
   onLogout,
   onProfileLoaded,
   postsToken, postsViewerId, postsRevision = 0, onPostsSessionExpired,
@@ -103,14 +102,13 @@ export default function ProfileScreen({
     });
     return () => controller.abort();
   }, [token, userId, socialRevision, postsRevision, countsAttempt, onLogout]);
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<ProfileTab>("posts");
 
   useEffect(() => {
     if (!token || !onProfileLoaded) return;
     let active = true;
-    request<AuthUser>("/auth/me", "GET", undefined, token)
+    getAccount(token)
       .then((user) => { if (active) onProfileLoaded(user); })
       .catch((error) => {
         if (active && error instanceof ApiError && error.status === 401) onLogout?.();
@@ -129,23 +127,6 @@ export default function ProfileScreen({
 
   const avatarLetter =
     profile.username.trim().charAt(0).toUpperCase() || "?";
-
-  const handleLogout = async () => {
-    if (!token || isLoggingOut) return;
-    setIsLoggingOut(true);
-    try {
-      await request("/auth/logout", "POST", undefined, token);
-      onLogout?.();
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
-        onLogout?.();
-      } else {
-        Alert.alert("Çıkış yapılamadı", error instanceof Error ? error.message : "Tekrar dene.");
-      }
-    } finally {
-      setIsLoggingOut(false);
-    }
-  };
 
   const closePreview = () => setIsPreviewOpen(false);
 
@@ -172,6 +153,16 @@ export default function ProfileScreen({
               PROFİLİM
             </Text>
           </View>
+          {onSettings && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Ayarlar"
+              onPress={onSettings}
+              style={({ pressed }) => [styles.settingsButton, pressed && { opacity: 0.7 }]}
+            >
+              <Ionicons name="settings-outline" size={22} color={palette.accent} />
+            </Pressable>
+          )}
         </View>}
 
         {/* PROFIL KARTI */}
@@ -439,31 +430,6 @@ export default function ProfileScreen({
             </Text>
           </View>
         ))}
-        {token && onLogout && (
-          <View style={styles.logoutFooter}>
-                <Pressable
-                  onPress={() => void handleLogout()}
-                  disabled={isLoggingOut}
-                  accessibilityRole="button"
-                  accessibilityLabel={isLoggingOut ? "Çıkış yapılıyor" : "Çıkış yap"}
-                  accessibilityState={{ disabled: isLoggingOut, busy: isLoggingOut }}
-                  style={({ pressed }) => [
-                    styles.logoutButton,
-                    pressed && styles.logoutButtonPressed,
-                    isLoggingOut && styles.logoutButtonDisabled,
-                  ]}
-                >
-                  {isLoggingOut ? (
-                    <ActivityIndicator size="small" color={palette.accent} />
-                  ) : (
-                    <Ionicons name="log-out-outline" size={20} color={palette.accent} />
-                  )}
-                  <Text style={styles.logoutText}>
-                    {isLoggingOut ? "Çıkış yapılıyor…" : "Çıkış yap"}
-                  </Text>
-                </Pressable>
-          </View>
-        )}
       </ScrollView>
       {!!notice && <SuccessNotice message={notice} />}
 
@@ -559,31 +525,6 @@ const styles = StyleSheet.create({
   compatibilityScore: { color: palette.mint, fontSize: 28, fontWeight: "700" },
   compatibilityTrack: { height: 6, borderRadius: 3, backgroundColor: palette.surface, overflow: "hidden" },
   compatibilityFill: { height: "100%", borderRadius: 3, backgroundColor: palette.mint },
-  logoutFooter: { marginTop: 28 },
-  logoutButton: {
-    minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: palette.border,
-    backgroundColor: palette.surface,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-  },
-  logoutButtonPressed: {
-    backgroundColor: palette.surfaceAccent,
-    borderColor: palette.accent,
-  },
-  logoutButtonDisabled: { opacity: 0.6 },
-  logoutText: {
-    color: palette.accent,
-    fontSize: 14,
-    fontWeight: "600",
-  },
-
   cover: { minHeight: 164, padding: 22, paddingBottom: 40, overflow: "hidden", justifyContent: "center" },
   coverCopy: { zIndex: 1, maxWidth: "65%" },
   coverEyebrow: { color: palette.mint, fontSize: 9, letterSpacing: 1.7, fontWeight: "700", marginBottom: 10 },
@@ -622,6 +563,10 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   brand: { flex: 1, maxWidth: 210, marginRight: 12 },
+  settingsButton: {
+    width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center",
+    backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border,
+  },
   headerTag: {
     backgroundColor: palette.surface,
     paddingHorizontal: 11,
@@ -911,41 +856,3 @@ const styles = StyleSheet.create({
     lineHeight: 34,
   },
 });
-
-async function request<T>(path: string, method: string, body?: unknown, token?: string): Promise<T> {
-  const baseUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
-  if (!baseUrl) throw new Error("API adresi tanımlı değil. EXPO_PUBLIC_API_URL ayarını kontrol et.");
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
-  try {
-    const response = await fetch(`${baseUrl}${path}`, {
-      method,
-      headers: {
-        Accept: "application/json",
-        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: controller.signal,
-    });
-    if (response.status === 204) return undefined as T;
-    const data = await response.json().catch(() => null);
-    if (!response.ok) {
-      const detail = data?.detail;
-      const message = typeof detail === "string" ? detail
-        : response.status === 422 ? "Bilgilerin biçimini ve uzunluğunu kontrol et."
-        : response.status === 429 ? "Çok fazla deneme yaptın. Bir süre sonra tekrar dene."
-        : response.status === 401 ? "Oturumun sona erdi. Tekrar giriş yap."
-        : "İşlem tamamlanamadı. Tekrar dene.";
-      throw new ApiError(message, response.status);
-    }
-    if (data === null) throw new Error("Sunucudan geçersiz yanıt alındı.");
-    return data as T;
-  } catch (error) {
-    if (error instanceof ApiError) throw error;
-    if (controller.signal.aborted) throw new Error("Sunucu yanıt vermedi. Tekrar dene.");
-    throw new Error("Sunucuya bağlanılamadı. API adresini ve bağlantını kontrol et.");
-  } finally {
-    clearTimeout(timeout);
-  }
-}
