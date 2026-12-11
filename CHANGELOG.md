@@ -3,6 +3,15 @@
 Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. Yeni kayıtlar en üste, bu açıklamanın altına yazılır. Aynı gün aynı geliştiricinin değişiklikleri tek tarih/isim başlığı altında biriktirilir; her iş için yeni başlık açılmaz. Bu günlük Git commit mesajının yerine geçmez.
 
 
+## 2026-12-11 — Emir Peker
+
+### Hesap ayarları ve yönetimi
+
+- Profil menüsüne Ayarlar eklendi. Hesap bilgileri mevcut profil formundan güncelleniyor. Çıkış açık oturumu, şifre değişikliği bütün oturumları kapatıyor.
+- Şifre değiştirme ve hesap silme mevcut şifreyi doğruluyor. Silme ekranı kalıcı işlem için onay istiyor. Hesabın gönderi ve etkileşimleri, mesaj istekleri ve iki taraflı sohbetleri dahil bağlı veritabanı kayıtları tek işlemde kaldırılıyor. Bağımsız içerik ve ortak müzik kataloğu korunuyor. Supabase dosya temizliği depolama tarafında ayrıca yönetiliyor.
+- `f51bb8c9140a` migration’ı yerel veritabanına uygulandı. Kullanıcı sayısı uygulama öncesi ve sonrasında aynıydı. `alembic check` temiz. Ekip proje kökünde `docker compose exec backend alembic upgrade head` çalıştırmalı. Yeni bağımlılık veya ortam değişkeni gerekmiyor.
+- Geçici PostgreSQL’de 13 hesap ve oturum testi geçti. Şifre değişikliği, oturum iptali, silme onayı ve bağlı verilerin kaldırılması doğrulandı. TypeScript, ESLint, 33 frontend testi ve Expo web derlemesi geçti. Tarayıcıda deneme hesabıyla Ayarlar, bilgi güncelleme, şifre formu, silme onayı ve çıkış kontrol edildi. Fiziksel cihaz testi yapılmadı.
+
 ## 2026-12-02 — Talha Yıldız
 
 ### Karşılıklı şarkı serisi

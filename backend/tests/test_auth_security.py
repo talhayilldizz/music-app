@@ -95,6 +95,103 @@ class AuthSecurityTests(unittest.TestCase):
         for header in headers:
             self.assertEqual(self.client.get("/auth/me", headers=header).status_code, 401)
 
+    def test_account_details_and_password_change(self):
+        data, _ = self.register()
+        headers = [{"Authorization": "Bearer " + self.login(data).json()["access_token"]} for _ in range(2)]
+        updated = {**data, "username": "changed_" + uuid4().hex[:8], "email": uuid4().hex + "@example.com"}
+        profile = self.client.patch(
+            "/users/me", headers=headers[0], json={"username": updated["username"], "email": updated["email"]},
+        )
+        self.assertEqual(profile.status_code, 200, profile.text)
+        self.assertEqual(profile.json()["username"], updated["username"])
+        self.assertEqual(profile.json()["email"], updated["email"])
+        endpoint = "/auth/change-password"
+        replacement = "Replacement test password 123!"
+        for wrong, expected in (("incorrect", 403), ("", 422)):
+            response = self.client.post(endpoint, headers=headers[0], json={
+                "current_password": wrong, "new_password": replacement,
+            })
+            self.assertEqual(response.status_code, expected, response.text)
+            self.assertNotIn(replacement, response.text)
+        self.assertEqual(self.client.get("/auth/me", headers=headers[1]).status_code, 200)
+        response = self.client.post(endpoint, headers=headers[0], json={
+            "current_password": data["password"], "new_password": replacement,
+        })
+        self.assertEqual(response.status_code, 204, response.text)
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        for header in headers:
+            self.assertEqual(self.client.get("/auth/me", headers=header).status_code, 401)
+        self.assertEqual(self.login(updated).status_code, 401)
+        self.assertEqual(self.login({**updated, "password": replacement}).status_code, 200)
+
+    def test_confirmed_account_deletion_cascades_only_related_records(self):
+        owner, _ = self.register()
+        peer, _ = self.register()
+        outsider, _ = self.register()
+        headers = {"Authorization": "Bearer " + self.login(owner).json()["access_token"]}
+        with psycopg.connect(PSYCOPG_URL) as conn:
+            owner_id, peer_id, outsider_id = [
+                conn.execute("SELECT id FROM users WHERE email = %s", (user["email"],)).fetchone()[0]
+                for user in (owner, peer, outsider)
+            ]
+            track_id = conn.execute(
+                "INSERT INTO tracks (spotify_track_id, title, spotify_url) VALUES (%s, %s, %s) RETURNING id",
+                ("T" * 22, "Test track", "https://open.spotify.com/track/" + "T" * 22),
+            ).fetchone()[0]
+            owner_post, peer_post = [
+                conn.execute("INSERT INTO posts (user_id, track_id) VALUES (%s, %s) RETURNING id", (user_id, track_id))
+                .fetchone()[0] for user_id in (owner_id, peer_id)
+            ]
+            with conn.cursor() as cursor:
+                cursor.executemany(
+                    "INSERT INTO comments (post_id, user_id, content) VALUES (%s, %s, 'Test yorum')",
+                    ((owner_post, peer_id), (peer_post, owner_id), (peer_post, outsider_id)),
+                )
+                cursor.executemany(
+                    "INSERT INTO post_likes (post_id, user_id) VALUES (%s, %s)",
+                    ((owner_post, peer_id), (peer_post, owner_id), (peer_post, outsider_id)),
+                )
+                cursor.executemany(
+                    """INSERT INTO song_messages (sender_id, receiver_id, message_type, text_content)
+                    VALUES (%s, %s, 'text', 'Test mesajı')""",
+                    ((owner_id, peer_id), (peer_id, owner_id), (peer_id, outsider_id)),
+                )
+            conn.execute(
+                "INSERT INTO song_message_requests (id, sender_id, receiver_id, track_id) VALUES (%s, %s, %s, %s)",
+                (uuid4(), outsider_id, owner_id, track_id),
+            )
+            conn.execute("INSERT INTO follows (follower_id, following_id) VALUES (%s, %s)", (owner_id, peer_id))
+            streak_id = conn.execute(
+                "INSERT INTO streaks (user_a_id, user_b_id) VALUES (%s, %s) RETURNING id",
+                sorted((owner_id, peer_id)),
+            ).fetchone()[0]
+            conn.execute("INSERT INTO daily_exchanges (streak_id, exchange_date) VALUES (%s, CURRENT_DATE)", (streak_id,))
+
+        endpoint = "/auth/delete-account"
+        self.assertEqual(self.client.post(endpoint, json={"current_password": owner["password"], "confirm": True}).status_code, 401)
+        for password, confirmed, expected in (("incorrect", True, 403), (owner["password"], False, 422)):
+            response = self.client.post(endpoint, headers=headers, json={
+                "current_password": password, "confirm": confirmed,
+            })
+            self.assertEqual(response.status_code, expected, response.text)
+        self.assertEqual(self.client.get("/auth/me", headers=headers).status_code, 200)
+        response = self.client.post(endpoint, headers=headers, json={"current_password": owner["password"], "confirm": True})
+        self.assertEqual(response.status_code, 204, response.text)
+        self.assertEqual(self.client.get("/auth/me", headers=headers).status_code, 401)
+        self.assertEqual(self.login(owner).status_code, 401)
+        self.assertEqual(self.login(peer).status_code, 200)
+        with psycopg.connect(PSYCOPG_URL) as conn:
+            self.assertIsNone(conn.execute("SELECT id FROM users WHERE id = %s", (owner_id,)).fetchone())
+            self.assertIsNone(conn.execute("SELECT id FROM auth_sessions WHERE user_id = %s", (owner_id,)).fetchone())
+            self.assertIsNone(conn.execute("SELECT id FROM posts WHERE id = %s", (owner_post,)).fetchone())
+            for table in ("comments", "post_likes"):
+                query = sql.SQL("SELECT post_id, user_id FROM {} WHERE post_id IN (%s, %s)").format(sql.Identifier(table))
+                self.assertEqual(conn.execute(query, (owner_post, peer_post)).fetchall(), [(peer_post, outsider_id)])
+            self.assertEqual(conn.execute("SELECT sender_id, receiver_id FROM song_messages").fetchall(), [(peer_id, outsider_id)])
+            self.assertEqual(conn.execute("SELECT count(*) FROM song_message_requests").fetchone()[0], 0)
+            self.assertIsNone(conn.execute("SELECT id FROM daily_exchanges WHERE streak_id = %s", (streak_id,)).fetchone())
+            self.assertIsNotNone(conn.execute("SELECT id FROM tracks WHERE id = %s", (track_id,)).fetchone())
+
     def test_nonexistent_wrong_password_same_error(self):
         data, _ = self.register()
         response = self.client.post("/auth/login", json={"email": data["email"], "password": "wrong"})
