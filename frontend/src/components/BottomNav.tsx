@@ -113,12 +113,12 @@ function NavItem({ tab, selected, count, onSelect }: {
       <Animated.View style={{ transform: [{ scale }] }}>
         {share ? (
           <LinearGradient
-            colors={highlighted ? ["#FFD0A0", "#F4A261"] : ["#F6BA87", "#E99A59"]}
+            colors={highlighted ? ["#FFD08A", "#FF8958"] : ["#FFB670", "#F57C50"]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.shareIcon}
           >
-            <Ionicons name="add" size={27} color={highlighted ? "#482B17" : palette.charcoal} />
+            <Ionicons name="add" size={27} color={palette.charcoal} />
           </LinearGradient>
         ) : (
           <View style={styles.icon}>
@@ -140,9 +140,9 @@ function NavItem({ tab, selected, count, onSelect }: {
 
 const styles = StyleSheet.create({
   bar: {
-    backgroundColor: "#252821",
+    backgroundColor: "#1A2940",
     borderTopWidth: 1,
-    borderTopColor: "#383D32",
+    borderTopColor: palette.border,
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     overflow: "hidden",
@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 3,
     borderBottomRightRadius: 3,
     backgroundColor: palette.accent,
-    boxShadow: "0px 2px 8px rgba(244, 162, 97, 0.35)",
+    boxShadow: "0px 2px 10px rgba(255, 157, 92, 0.5)",
   },
   item: {
     flex: 1,
@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
     borderRadius: 17,
     alignItems: "center",
     justifyContent: "center",
-    boxShadow: "0px 3px 10px rgba(244, 162, 97, 0.16)",
+    boxShadow: "0px 3px 14px rgba(255, 157, 92, 0.3)",
   },
   label: {
     color: palette.subtle,

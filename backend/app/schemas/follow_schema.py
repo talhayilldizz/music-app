@@ -34,13 +34,15 @@ class PublicUserProfileRead(PublicUserRead):
     following_count: int = Field(ge=0)
     spotify_connected: bool = False
     spotify_profile_url: str | None = None
+    spotify_visible: bool = False
     music_profile: MusicProfileRead | None = None
     music_compatibility: int | None = Field(default=None, ge=0, le=100)
     badges: list[ProfileBadgeRead] = Field(default_factory=list)
 
 
 class SuggestedUserRead(PublicUserRead):
-    common_connections_count: int = Field(ge=1)
+    common_connections_count: int = Field(ge=0)
+    music_match: bool = False
 
 
 class UserSuggestionsRead(BaseModel):

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
-import { SocialButton, SocialStatus, UserAvatar } from "../components/SocialUI";
+import { Ionicons } from "@react-native-vector-icons/ionicons";
+import { SocialStatus, UserAvatar } from "../components/SocialUI";
 import { ApiError } from "../lib/auth";
 import {
   getNotifications,
@@ -21,6 +22,16 @@ const notificationMessages: Record<Notification["type"], string> = {
   conversation_started: "seninle bir sohbet başlattı.",
 };
 
+const notificationIcons = {
+  follow: "person-add-outline",
+  spotify_connected: "musical-notes-outline",
+  post_like: "heart-outline",
+  post_comment: "chatbubble-ellipses-outline",
+  song_request: "mail-unread-outline",
+  song_message: "musical-note-outline",
+  conversation_started: "chatbubbles-outline",
+} as const;
+
 type Props = {
   token: string;
   onOpenProfile: (id: string) => void;
@@ -39,6 +50,7 @@ export default function NotificationsScreen({
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef(false);
+  const unreadCount = items.filter((item) => !item.read_at).length;
 
   const showError = useCallback((reason: unknown) => {
     if (reason instanceof ApiError && reason.status === 401) {
@@ -93,6 +105,8 @@ export default function NotificationsScreen({
       if (item) {
         if (!item.read_at) {
           await markNotificationRead(token, item.id);
+          setItems((current) => current.map((row) => row.id === item.id
+            ? { ...row, read_at: new Date().toISOString() } : row));
           onUnreadChanged();
         }
         if (item.type === "song_request") onOpenSongRequests();
@@ -117,9 +131,25 @@ export default function NotificationsScreen({
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
-        <Text accessibilityRole="header" style={styles.title}>Bildirimler</Text>
-        {items.length > 0 && (
-          <SocialButton label="Tümünü okundu işaretle" disabled={busy} onPress={() => void read()} />
+        <View style={styles.heading}>
+          <View style={styles.headingIcon}><Ionicons name="notifications-outline" size={23} color={palette.accent} /></View>
+          <View style={styles.headingCopy}>
+            <Text accessibilityRole="header" style={styles.title}>Bildirimler</Text>
+            <Text style={styles.subtitle}>{!loaded ? "Bildirimler yükleniyor" : unreadCount > 0 ? "Yeni bildirimlerin var" : "Son etkinliklerini burada görebilirsin"}</Text>
+          </View>
+        </View>
+        {unreadCount > 0 && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Tüm bildirimleri okundu işaretle"
+            accessibilityState={{ disabled: busy }}
+            disabled={busy}
+            onPress={() => void read()}
+            style={({ pressed }) => [styles.markAll, (pressed || busy) && styles.pressed]}
+          >
+            <Ionicons name="checkmark-done-outline" size={17} color={palette.mint} />
+            <Text style={styles.markAllText}>Tümünü okundu yap</Text>
+          </Pressable>
         )}
       </View>
       {error ? <SocialStatus error={error} retry={() => void load(0)} /> : null}
@@ -130,9 +160,20 @@ export default function NotificationsScreen({
           keyExtractor={(item) => item.id}
           onRefresh={() => void load(0)}
           refreshing={busy}
-          ListEmptyComponent={<SocialStatus message="Henüz bildirimin yok." />}
+          ListHeaderComponent={items.length > 0 ? <Text style={styles.sectionLabel}>SON ETKİNLİKLER</Text> : undefined}
+          ListEmptyComponent={
+            <View style={styles.emptyState}>
+              <View style={styles.emptyIcon}><Ionicons name="notifications-off-outline" size={27} color={palette.mint} /></View>
+              <Text style={styles.emptyTitle}>Henüz bildirimin yok</Text>
+              <Text style={styles.emptyCopy}>Takip, beğeni ve mesajlar burada görünecek.</Text>
+            </View>
+          }
           ListFooterComponent={nextOffset !== null ? (
-            <SocialButton label="Daha fazla göster" disabled={busy} onPress={() => void load(nextOffset)} />
+            <Pressable accessibilityRole="button" disabled={busy} onPress={() => void load(nextOffset)}
+              style={({ pressed }) => [styles.moreButton, (pressed || busy) && styles.pressed]}>
+              <Text style={styles.moreText}>Daha fazla göster</Text>
+              <Ionicons name="chevron-down" size={16} color={palette.accent} />
+            </Pressable>
           ) : undefined}
           contentContainerStyle={styles.list}
           renderItem={({ item }) => (
@@ -141,15 +182,22 @@ export default function NotificationsScreen({
               accessibilityLabel={item.read_at ? undefined : `Okunmamış bildirim, ${item.username}`}
               disabled={busy}
               onPress={() => void read(item)}
-              style={[styles.row, !item.read_at && styles.unread]}
+              style={({ pressed }) => [styles.row, !item.read_at && styles.unread, pressed && styles.pressed]}
             >
-              <UserAvatar user={item} />
+              <View style={styles.avatarWrap}>
+                <UserAvatar user={item} />
+                <View style={[styles.typeIcon, item.type === "post_like" && styles.likeIcon]}>
+                  <Ionicons name={notificationIcons[item.type]} size={12} color={item.type === "post_like" ? palette.accent : palette.mint} />
+                </View>
+              </View>
               <View style={styles.text}>
                 <Text style={styles.message}>
-                  {item.username} {notificationMessages[item.type]}
+                  <Text style={styles.username}>{item.username}</Text> {notificationMessages[item.type]}
                 </Text>
                 <Text style={styles.date}>{new Date(item.created_at).toLocaleString("tr-TR")}</Text>
               </View>
+              {!item.read_at ? <View accessibilityLabel="Okunmamış" style={styles.unreadDot} />
+                : <Ionicons name="chevron-forward" size={16} color={palette.subtle} />}
             </Pressable>
           )}
         />
@@ -159,13 +207,32 @@ export default function NotificationsScreen({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, paddingHorizontal: 16 },
-  header: { paddingVertical: 16, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12 },
-  title: { color: palette.text, fontWeight: "700", fontSize: 24, flexGrow: 1 },
-  list: { gap: 8, paddingBottom: 16 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 14 },
-  unread: { backgroundColor: palette.surfaceAccent },
-  text: { flex: 1, gap: 4 },
-  message: { color: palette.text, fontSize: 15 },
-  date: { color: palette.muted, fontSize: 12 },
+  screen: { flex: 1, width: "100%", maxWidth: 680, alignSelf: "center", paddingHorizontal: 16 },
+  header: { paddingTop: 24, paddingBottom: 18, gap: 16 },
+  heading: { flexDirection: "row", alignItems: "center", gap: 12 },
+  headingIcon: { width: 48, height: 48, borderRadius: 15, backgroundColor: palette.surfaceAccent, alignItems: "center", justifyContent: "center" },
+  headingCopy: { flex: 1, gap: 3 },
+  title: { color: palette.text, fontWeight: "700", fontSize: 25 },
+  subtitle: { color: palette.muted, fontSize: 13 },
+  markAll: { alignSelf: "flex-start", minHeight: 42, paddingHorizontal: 13, flexDirection: "row", alignItems: "center", gap: 7, borderWidth: 1, borderColor: palette.border, borderRadius: 12, backgroundColor: palette.surface },
+  markAllText: { color: palette.mint, fontSize: 13, fontWeight: "600" },
+  list: { gap: 10, paddingBottom: 30, flexGrow: 1 },
+  sectionLabel: { color: palette.subtle, fontSize: 11, letterSpacing: 1.4, fontWeight: "700", marginBottom: 3 },
+  row: { flexDirection: "row", alignItems: "center", gap: 13, minHeight: 78, padding: 13, borderRadius: 16, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface },
+  unread: { backgroundColor: palette.surfaceAccent, borderColor: palette.accent },
+  avatarWrap: { width: 50, height: 50 },
+  typeIcon: { position: "absolute", right: -4, bottom: -4, width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: palette.surface, backgroundColor: palette.surfaceAccent, alignItems: "center", justifyContent: "center" },
+  likeIcon: { backgroundColor: palette.surface },
+  text: { flex: 1, minWidth: 0, gap: 5 },
+  message: { color: palette.text, fontSize: 14, lineHeight: 20 },
+  username: { fontWeight: "700" },
+  date: { color: palette.subtle, fontSize: 11 },
+  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.accent },
+  emptyState: { flex: 1, minHeight: 280, alignItems: "center", justifyContent: "center", gap: 10, padding: 28, borderWidth: 1, borderColor: palette.border, borderRadius: 18, backgroundColor: palette.surface },
+  emptyIcon: { width: 58, height: 58, borderRadius: 18, backgroundColor: palette.surfaceAccent, alignItems: "center", justifyContent: "center", marginBottom: 4 },
+  emptyTitle: { color: palette.text, fontSize: 17, fontWeight: "700" },
+  emptyCopy: { color: palette.muted, fontSize: 13, textAlign: "center", lineHeight: 20 },
+  moreButton: { minHeight: 44, alignSelf: "center", paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 8 },
+  moreText: { color: palette.accent, fontSize: 13, fontWeight: "600" },
+  pressed: { opacity: 0.65 },
 });

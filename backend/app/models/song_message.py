@@ -27,7 +27,7 @@ class SongMessage(Base):
         CheckConstraint(
             "(message_type = 'song' AND track_id IS NOT NULL AND text_content IS NULL) OR "
             "(message_type = 'text' AND track_id IS NULL AND text_content IS NOT NULL "
-            "AND text_content ~ '[^[:space:]]' AND char_length(text_content) <= 2000)",
+            "AND text_content ~ '^gAAAA[A-Za-z0-9_-]+={0,2}$' AND char_length(text_content) <= 12000)",
             name="ck_song_messages_content",
         ),
         Index(

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
+import { LinearGradient } from "expo-linear-gradient";
 import PostCard from "../components/posts/PostCard";
 import PostComments from "../components/posts/PostComments";
 import { SocialButton, SocialStatus } from "../components/SocialUI";
@@ -25,7 +26,7 @@ export default function HomeScreen(props: Props & { pendingRequests: number; unr
   if (pendingRequests) messagesLabel.push(`${pendingRequests} bekleyen istek`);
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
+      <LinearGradient colors={["#2D3959", "#1A2941", palette.charcoal]} style={styles.header}>
         <View style={[styles.headerRow, !onOpenMessages && styles.centerHeader]}>
           <Image
             source={require("../../assets/logo3.png")}
@@ -63,7 +64,8 @@ export default function HomeScreen(props: Props & { pendingRequests: number; unr
             </Pressable>
           ))}
         </View>
-      </View>
+        {tab === "for-you" && <Text style={styles.feedHint}>Müzik uyumu ve gönderi etkileşimlerine göre sıralandı</Text>}
+      </LinearGradient>
       {props.token && props.viewerId ? (
         <FeedList
           key={`${props.token}:${tab}`}
@@ -206,6 +208,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 16,
     paddingTop: 4,
+    paddingBottom: 12,
     gap: 8,
   },
   logo: { width: 76, height: 68 },
@@ -236,5 +239,6 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.72 },
   label: { color: palette.muted, fontSize: 14, fontWeight: "600", textAlign: "center" },
   activeLabel: { color: palette.accent, fontWeight: "700" },
+  feedHint: { color: palette.muted, fontSize: 12, textAlign: "center" },
   list: { width: "100%", maxWidth: 680, alignSelf: "center", padding: 16, gap: 14, paddingBottom: 32 },
 });
