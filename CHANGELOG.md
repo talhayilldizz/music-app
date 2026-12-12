@@ -3,6 +3,14 @@
 Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. Yeni kayıtlar en üste, bu açıklamanın altına yazılır. Aynı gün aynı geliştiricinin değişiklikleri tek tarih/isim başlığı altında biriktirilir; her iş için yeni başlık açılmaz. Bu günlük Git commit mesajının yerine geçmez.
 
 
+## 2026-12-13 — erd6mtopcu0 — Bildirimden gönderi ve yorumları açma
+
+- Bildirim modeline ve yanıtına nullable post_id eklendi. Beğeni/yorum bildirimleri ilgili gönderi kimliğini saklar.
+- JWT korumalı tek gönderi API'si ve mevcut PostComments/PostCard bileşenlerini kullanan gönderi ekranı eklendi. Bildirimden doğru gönderi ve yorumlar açılır; profil, mesaj ve takip yönlendirmeleri korunur.
+- Gönderi silinince bağlantı boşaltılır. Eski yorum bildirimleri mevcut yorumlardan tamamlanır. Eski beğeni olaylarının gönderi eşlemesi saklanmadığı için bu kayıtlar uygun bilgilendirme mesajı gösterir.
+- 17 backend gönderi/etkileşim testi, 33 frontend testi, TypeScript ve ESLint başarılı. Alembic şema kontrolü başarılı. Web ve Android JavaScript paketleri derlendi. Tarayıcıda yerel test hesaplarıyla beğeni ve yorum bildiriminden doğru gönderiyi açma, yorumlar, okunma sayacı, profile geçiş ve geri dönüş doğrulandı. Android cihazda ekran testi yapılmadı.
+- Ekip, güncellemeyi alınca docker compose exec backend alembic upgrade head çalıştırmalı. Yeni migration 71ad9e405bc2. Yeni bağımlılık veya ortam değişkeni yok.
+
 ## 2026-12-11 — Emir Peker
 
 ### Hesap ayarları ve yönetimi

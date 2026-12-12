@@ -3,6 +3,7 @@ import { request } from "./follow";
 export interface Notification {
   id: string;
   actor_id: string;
+  post_id: string | null;
   username: string;
   profile_image_url: string | null;
   type: "follow" | "spotify_connected" | "post_like" | "post_comment" | "song_request" | "song_message" | "conversation_started";

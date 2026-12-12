@@ -65,6 +65,9 @@ class PostTests(unittest.TestCase):
         return cls.client.get("/auth/me", headers=headers).json()["id"], headers
 
     def setUp(self):
+        with psycopg.connect(TEST_URL) as connection:
+            connection.execute("DELETE FROM notifications")
+            connection.execute("DELETE FROM auth_rate_limits")
         self.a, self.auth = self.accounts[0]
         self.b, self.other = self.accounts[1]
         token_patch = patch(
@@ -87,6 +90,80 @@ class PostTests(unittest.TestCase):
         }
         data.update(overrides)
         return self.client.post("/posts", headers=self.auth, json=data)
+
+
+    def test_notification_opens_exact_post_and_survives_deleted_targets(self):
+        first = self.publish(caption="First target").json()
+        second = self.publish(caption="Second target").json()
+        target = second["id"]
+        path = f"/posts/{target}"
+        self.assertEqual(self.client.get(path).status_code, 401)
+        self.assertEqual(self.client.get("/posts/not-a-uuid", headers=self.auth).status_code, 422)
+        self.assertEqual(self.client.get(f"/posts/{uuid4()}", headers=self.auth).status_code, 404)
+        self.assertEqual(self.client.put(path + "/like", headers=self.other).status_code, 200)
+        comment_id = str(uuid4())
+        payload = {"request_id": comment_id, "content": "Target comment"}
+        for _ in range(2):
+            self.assertEqual(self.client.post(path + "/comments", headers=self.other, json=payload).status_code, 201)
+        response = self.client.get("/notifications", headers=self.auth)
+        self.assertEqual(response.status_code, 200, response.text)
+        notifications = [
+            n for n in response.json()["items"]
+            if n["post_id"] == target
+        ]
+        self.assertEqual({n["type"] for n in notifications}, {"post_like", "post_comment"})
+        self.assertEqual(len(notifications), 2)
+        for item in notifications:
+            self.assertEqual(item["actor_id"], self.b)
+            opened = self.client.get(f"/posts/{item['post_id']}", headers=self.auth)
+            self.assertEqual(opened.status_code, 200, opened.text)
+            self.assertEqual(opened.json()["id"], target)
+            self.assertEqual(opened.json()["caption"], "Second target")
+            self.assertEqual(self.client.patch(
+                f"/notifications/{item['id']}/read", headers=self.auth
+            ).status_code, 204)
+        comments = self.client.get(path + "/comments", headers=self.auth)
+        self.assertEqual(comments.status_code, 200)
+        self.assertIn(comment_id, [c["id"] for c in comments.json()["items"]])
+        # Deleting a comment keeps the notification's post navigation intact.
+        self.assertEqual(self.client.delete(
+            path + f"/comments/{comment_id}", headers=self.other
+        ).status_code, 200)
+        items = self.client.get("/notifications", headers=self.auth).json()["items"]
+        for item in items:
+            if item["id"] in {n["id"] for n in notifications}:
+                self.assertEqual(item["post_id"], target)
+                self.assertIsNotNone(item["read_at"])
+        self.assertEqual(self.client.delete(path, headers=self.auth).status_code, 204)
+        self.assertEqual(self.client.get(path, headers=self.auth).status_code, 404)
+        items = self.client.get("/notifications", headers=self.auth).json()["items"]
+        for item in items:
+            if item["id"] in {n["id"] for n in notifications}:
+                self.assertIsNone(item["post_id"])
+        self.assertEqual(self.client.get(f"/posts/{first['id']}", headers=self.auth).status_code, 200)
+
+
+    def test_legacy_comment_notification_backfill(self):
+        from alembic import command
+        from alembic.config import Config
+
+        post = self.publish().json()
+        comment = self.client.post(f"/posts/{post['id']}/comments",
+            headers=self.other, json={"content": "Legacy comment"}).json()["comment"]
+        self.client.put(f"/posts/{post['id']}/like", headers=self.other)
+        config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+        command.downgrade(config, "d4e8c21f9a70")
+        try:
+            command.upgrade(config, "head")
+        finally:
+            command.upgrade(config, "head")
+        items = self.client.get("/notifications", headers=self.auth).json()["items"]
+        by_type = {item["type"]: item for item in items}
+        self.assertEqual(by_type["post_comment"]["post_id"], post["id"])
+        self.assertIsNone(by_type["post_like"]["post_id"])
+        comments = self.client.get(f"/posts/{post['id']}/comments", headers=self.auth).json()
+        self.assertIn(comment["id"], [row["id"] for row in comments["items"]])
+
 
     def test_for_you_combines_music_compatibility_and_popularity(self):
         c, c_headers = self.create_account()
@@ -428,7 +505,12 @@ class PostTests(unittest.TestCase):
         self.assert_engagement(first["engagement"], 2, 3, True)
         for headers in (self.auth, self.other):
             notifications = self.client.get("/notifications", headers=headers)
-            self.assertEqual(notifications.json()["items"], [])
+            items = notifications.json()["items"]
+            if headers == self.auth:
+                self.assertEqual(len(items), 4)
+                self.assertEqual({n["post_id"] for n in items}, {post_id})
+            else:
+                self.assertEqual(items, [])
         post = next(p for p in self.client.get(f"/users/{self.a}/posts", headers=self.other).json()["items"] if p["id"] == post_id)
         self.assert_engagement(post, 2, 3, True)
         self.assertEqual(self.client.delete(url, headers=self.auth).status_code, 204)

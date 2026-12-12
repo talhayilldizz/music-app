@@ -22,6 +22,7 @@ class Notification(Base):
     recipient_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     type: Mapped[str] = mapped_column(String(32))
+    post_id: Mapped[UUID | None] = mapped_column(ForeignKey("posts.id", name="fk_notifications_post_id", ondelete="SET NULL"))
     event_id: Mapped[UUID]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -30,3 +31,4 @@ class Notification(Base):
 Index("ix_notifications_recipient_created", Notification.recipient_id, Notification.created_at.desc(), Notification.id.desc())
 Index("ix_notifications_recipient_unread", Notification.recipient_id, postgresql_where=text("read_at IS NULL"))
 Index("ix_notifications_actor", Notification.actor_id)
+Index("ix_notifications_post_id", Notification.post_id)

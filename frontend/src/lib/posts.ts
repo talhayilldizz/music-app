@@ -173,6 +173,9 @@ export const getFeed = (
   "GET", undefined, signal,
 );
 
+export const getPost = (token: string, postId: string, signal?: AbortSignal) =>
+  request<MusicPost>(token, `/posts/${encodeURIComponent(postId)}`, "GET", undefined, signal);
+
 export const deletePost = (token: string, postId: string) =>
   request<void>(token, `/posts/${encodeURIComponent(postId)}`, "DELETE");
 

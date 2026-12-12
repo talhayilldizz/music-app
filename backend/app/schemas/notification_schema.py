@@ -8,6 +8,7 @@ from pydantic import BaseModel
 class NotificationRead(BaseModel):
     id: UUID
     actor_id: UUID
+    post_id: UUID | None = None
     username: str
     profile_image_url: str | None
     type: Literal[

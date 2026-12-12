@@ -35,6 +35,7 @@ const notificationIcons = {
 type Props = {
   token: string;
   onOpenProfile: (id: string) => void;
+  onOpenPost: (id: string) => void;
   onOpenSongRequests: () => void;
   onOpenSongChat: (peer: ChatUser) => void;
   onUnreadChanged: () => void;
@@ -42,7 +43,7 @@ type Props = {
 };
 
 export default function NotificationsScreen({
-  token, onOpenProfile, onOpenSongRequests, onOpenSongChat, onUnreadChanged, onSessionExpired,
+  token, onOpenPost, onOpenProfile, onOpenSongRequests, onOpenSongChat, onUnreadChanged, onSessionExpired,
 }: Props) {
   const [items, setItems] = useState<Notification[]>([]);
   const [nextOffset, setNextOffset] = useState<number | null>(null);
@@ -109,7 +110,11 @@ export default function NotificationsScreen({
             ? { ...row, read_at: new Date().toISOString() } : row));
           onUnreadChanged();
         }
-        if (item.type === "song_request") onOpenSongRequests();
+        if (item.type === "post_like" || item.type === "post_comment") {
+          if (item.post_id) onOpenPost(item.post_id);
+          else setError("Bu bildirimin bağlı olduğu gönderi artık açılamıyor.");
+        }
+        else if (item.type === "song_request") onOpenSongRequests();
         else if (item.type === "song_message" || item.type === "conversation_started") {
           onOpenSongChat({ id: item.actor_id, username: item.username, profile_image_url: item.profile_image_url });
         }
