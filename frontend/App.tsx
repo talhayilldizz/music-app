@@ -4,6 +4,7 @@ import DiscoverScreen from "./src/screens/DiscoverScreen";
 import PublicProfileScreen from "./src/screens/PublicProfileScreen";
 import FollowListScreen from "./src/screens/FollowListScreen";
 import { type FollowListKind } from "./src/lib/follow";
+import PostDetailScreen from "./src/screens/PostDetailScreen";
 import NotificationsScreen from "./src/screens/NotificationsScreen";
 import { getUnreadCount } from "./src/lib/notifications";
 import HomeScreen from "./src/screens/HomeScreen";
@@ -35,6 +36,7 @@ import LoginScreen from "./src/screens/LoginScreen";
 import RegisterScreen from "./src/screens/RegisterScreen";
 
 type SocialRoute =
+  | { kind: "post"; postId: string }
   | { kind: "profile"; userId: string }
   | { kind: "list"; userId: string; list: FollowListKind }
   | { kind: "messages"; section: MessageSection }
@@ -55,6 +57,7 @@ export default function App() {
   const [socialRevision, setSocialRevision] = useState(0);
   const route = routes[routes.length - 1];
   const openProfile = (userId: string) => setRoutes(old => [...old, { kind: "profile", userId }]);
+  const openPost = (postId: string) => setRoutes(old => [...old, { kind: "post", postId }]);
   const openList = (userId: string, list: FollowListKind) => setRoutes(old => [...old, { kind: "list", userId, list }]);
   const openMessages = (section: MessageSection) => setRoutes(old => [...old, { kind: "messages", section }]);
   const openChat = (peer: ChatUser, fromProfile = false) => setRoutes(old => [...old, { kind: "chat", peer, fromProfile }]);
@@ -261,7 +264,10 @@ export default function App() {
               )}
               {session && !isEditing && routes.map((entry, index) => (
                 <View key={index} style={{ flex: 1, display: index === routes.length - 1 ? "flex" : "none" }}>
-                  {entry.kind === "profile" ? (
+                  {entry.kind === "post" ? (
+                    <PostDetailScreen key={entry.postId} active={index === routes.length - 1} token={session.token} viewerId={session.user.id} postId={entry.postId}
+                      onBack={goBack} onOpenProfile={openProfile} onSessionExpired={handleLogout} />
+                  ) : entry.kind === "profile" ? (
                     <PublicProfileScreen postsRevision={postsRevision} token={session.token} userId={entry.userId} currentUserId={session.user.id} onBack={goBack} onList={openList} onSendMessage={(peer) => openChat(peer, true)} onChanged={(updated) => {
                       setFollowStates(old => ({ ...old, [updated.id]: updated.is_following }));
                       setSocialRevision(v => v + 1);
@@ -315,6 +321,7 @@ export default function App() {
                     key={session.token}
                     token={session.token}
                     onOpenProfile={openProfile}
+                    onOpenPost={openPost}
                     onOpenSongRequests={() => openMessages("requests")}
                     onOpenSongChat={openChat}
                     onUnreadChanged={refreshUnread}

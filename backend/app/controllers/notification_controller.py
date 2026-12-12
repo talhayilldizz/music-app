@@ -27,7 +27,7 @@ def list_notifications(
         cursor.execute(
             """
             SELECT n.id, n.actor_id, u.username, u.profile_image_url, n.type,
-                n.created_at, n.read_at
+                n.created_at, n.read_at, n.post_id
             FROM notifications AS n
             JOIN users AS u ON u.id = n.actor_id
             WHERE n.recipient_id = %s
@@ -112,8 +112,8 @@ def notify_post_owner(
 
     cursor.execute(
         """
-        INSERT INTO notifications (recipient_id, actor_id, type, event_id)
-        SELECT p.user_id, %s, %s, %s
+        INSERT INTO notifications (recipient_id, actor_id, type, event_id, post_id)
+        SELECT p.user_id, %s, %s, %s, p.id
         FROM posts AS p
         WHERE p.id = %s AND p.user_id <> %s
         ON CONFLICT (recipient_id, type, event_id) DO NOTHING

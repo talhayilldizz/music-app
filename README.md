@@ -447,3 +447,9 @@ JWT korumalı GET /posts/feed isteği tab=following ile yalnız takip edilen ki�
 Sana Özel puanı (1 + beğeni sayısı + 2 × yorum sayısı) / (2 + yaş_saat)^1.5 olarak hesaplanır. Eşit puanlar tarih ve kimlikle sıralanır. limit 1–50 (varsayılan 20), offset sıfır veya pozitif olabilir. Yanıt mevcut PostPage yapısını kullanır. Yeni tablo veya migration gerekmez.
 
 Mobil ana sayfa iki sekme, yenileme, sayfalama, yüklenme, boş liste ve tekrar deneme durumlarını içerir. Beğeni ve yorum işlemleri mevcut PostCard bileşenini kullanır.
+
+## Beğeni ve yorum bildirimlerinden gönderi açma
+
+Bildirim listesi artık nullable post_id alanını döndürür. Yeni post_like ve post_comment bildirimleri gönderiye bağlanır. Uygulama bu bildirimlerden JWT korumalı GET /posts/{post_id} isteğiyle gönderiyi yükleyip mevcut gönderi/yorum ekranını açar. Gönderi silinince bağlantı SET NULL olur ve kullanıcıya gönderinin açılamadığı mesajı gösterilir.
+
+Güncel kodu aldıktan sonra docker compose exec backend alembic upgrade head çalıştırın. Yeni migration 71ad9e405bc2. Eski yorum bildirimleri, yorum kaydı duruyorsa tamamlanır. Eski beğeni bildirimlerinde gönderi kimliği saklanmadığından geçmiş bağlantıları kesin olarak geri çıkarmak mümkün değildir. Bu kayıtlarda gönderinin açılamadığı mesajı gösterilir.

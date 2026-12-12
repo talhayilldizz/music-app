@@ -3,11 +3,12 @@ from uuid import UUID
 
 from app.controllers.feed_controller import list_feed
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 
 from app.core.deps import CurrentUser, DatabaseConnection
 from app.core.rate_limit import enforce_limit
 from app.controllers.post_controller import (
+    read_post,
     create_comment,
     create_post,
     delete_comment,
@@ -74,6 +75,16 @@ def profile_posts(
     offset: int = Query(default=0, ge=0),
 ):
     return list_posts(connection, user_id, current_user.id, limit, offset)
+
+
+@router.get("/posts/{post_id}", response_model=PostRead)
+def post_detail(
+    post_id: UUID, current_user: CurrentUser, connection: DatabaseConnection
+):
+    post = read_post(connection, post_id, current_user.id)
+    if post is None:
+        raise HTTPException(status_code=404, detail="Gönderi bulunamadı.")
+    return post
 
 
 @router.delete("/posts/{post_id}", status_code=204)
