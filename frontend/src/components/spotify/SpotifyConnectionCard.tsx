@@ -33,7 +33,7 @@ export default function SpotifyConnectionCard({ token, onSessionExpired, onConne
 
   return (
     <LinearGradient
-      colors={connected ? ["#26382D", "#202A23", "#22251F"] : ["#28342A", "#22251F", "#22251F"]}
+      colors={connected ? ["#195044", "#22443F", palette.surface] : ["#2A3A55", palette.surface, palette.surface]}
       start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
       style={[styles.card, connected && styles.connectedCard]}
     >
@@ -141,8 +141,8 @@ export default function SpotifyConnectionCard({ token, onSessionExpired, onConne
 }
 
 const styles = StyleSheet.create({
-  card: { marginTop: 16, padding: 20, borderRadius: 24, gap: 20, borderWidth: 1, borderColor: "#3B4B3D", overflow: "hidden" },
-  connectedCard: { borderColor: "#47624D" },
+  card: { marginTop: 16, padding: 20, borderRadius: 24, gap: 20, borderWidth: 1, borderColor: palette.border, overflow: "hidden" },
+  connectedCard: { borderColor: "#3E997D" },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   brand: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
   logoFrame: { width: 48, height: 48, alignItems: "center", justifyContent: "center", overflow: "hidden" },
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
   brandCopy: { gap: 3, flexShrink: 1 },
   brandName: { color: palette.text, fontSize: 20, fontWeight: "700", letterSpacing: -0.5 },
   eyebrow: { color: palette.subtle, fontSize: 9, fontWeight: "600", letterSpacing: 1.8 },
-  refreshButton: { width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "#435045", backgroundColor: "#FFFFFF05" },
+  refreshButton: { width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: palette.border, backgroundColor: "#FFFFFF0A" },
   copy: { gap: 10 },
   title: { color: palette.text, fontSize: 22, lineHeight: 29, fontWeight: "700", letterSpacing: -0.5 },
   description: { color: palette.muted, fontSize: 13, lineHeight: 21, flexShrink: 1 },
@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
   badgeText: { color: palette.muted, fontSize: 11, fontWeight: "600" },
   connectedBadgeText: { color: "#93E7AF" },
   accountDetail: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 16, backgroundColor: "#FFFFFF05", borderWidth: 1, borderColor: "#FFFFFF0D" },
-  accountIcon: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "#C6D6BA0D" },
+  accountIcon: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "#72E9C121" },
   detailCopy: { flex: 1, gap: 4 },
   detailTitle: { color: palette.text, fontSize: 12, fontWeight: "600" },
   detailText: { color: palette.subtle, fontSize: 11, lineHeight: 17 },
@@ -171,14 +171,14 @@ const styles = StyleSheet.create({
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   button: { minHeight: 48, paddingHorizontal: 16, paddingVertical: 13, borderRadius: 14, flexDirection: "row", gap: 9, alignItems: "center", justifyContent: "center" },
   connectButton: { backgroundColor: "#1ED760" },
-  disconnectButton: { borderWidth: 1, borderColor: "#465147", backgroundColor: "#FFFFFF03" },
+  disconnectButton: { borderWidth: 1, borderColor: palette.border, backgroundColor: "#FFFFFF08" },
   buttonText: { color: palette.charcoal, fontSize: 13, fontWeight: "700" },
   secondary: { backgroundColor: "transparent", borderWidth: 1, borderColor: palette.border },
   secondaryText: { color: palette.muted, fontSize: 12, fontWeight: "600" },
   disabled: { opacity: 0.45 },
   pressed: { opacity: 0.75 },
   footnote: { color: palette.subtle, fontSize: 10, lineHeight: 16, textAlign: "center" },
-  feedback: { flexDirection: "row", alignItems: "flex-start", gap: 8, padding: 12, borderRadius: 12, backgroundColor: "#C6D6BA0A" },
+  feedback: { flexDirection: "row", alignItems: "flex-start", gap: 8, padding: 12, borderRadius: 12, backgroundColor: "#72E9C117" },
   errorFeedback: { backgroundColor: "#FFACA10A" },
   error: { color: palette.error, fontSize: 12, lineHeight: 19, flex: 1 },
   notice: { color: palette.mint, fontSize: 12, lineHeight: 19, flex: 1 },

@@ -1,6 +1,7 @@
 import { authPalette as palette } from "../../lib/authPalette";
 import { useImperativeHandle, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type Ref } from "react";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
+import { LinearGradient } from "expo-linear-gradient";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -34,13 +35,15 @@ export function AuthShell({ children }: { children: ReactNode }) {
       style={ui.shell}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <ScrollView
-        contentContainerStyle={ui.scroll}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={ui.inner}>{children}</View>
-      </ScrollView>
+      <LinearGradient colors={["#243450", palette.charcoal, "#172339"]} style={{ flex: 1 }}>
+        <ScrollView
+          contentContainerStyle={ui.scroll}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={ui.inner}>{children}</View>
+        </ScrollView>
+      </LinearGradient>
     </KeyboardAvoidingView>
   );
 }
@@ -169,7 +172,7 @@ export function AuthButton({
         blocked && { opacity: 0.65 },
       ]}
     >
-      <View style={ui.buttonGradient}>
+      <LinearGradient colors={[palette.peach, palette.accent]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={ui.buttonGradient}>
         {loading ? (
           <ActivityIndicator color="#201B14" />
         ) : (
@@ -178,7 +181,7 @@ export function AuthButton({
             <Ionicons name="arrow-forward" size={20} color="#201B14" />
           </View>
         )}
-      </View>
+      </LinearGradient>
     </Pressable>
   );
 }

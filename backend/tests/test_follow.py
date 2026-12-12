@@ -144,6 +144,46 @@ class FollowAPITests(unittest.TestCase):
         invalid = self.client.get(path, params={"limit": 51, "offset": -1}, headers=a["headers"])
         self.assertEqual(invalid.status_code, 422)
 
+    def test_suggestions_include_music_matches_without_shared_connections(self):
+        a, b, c = (self.users[key] for key in ("a", "b", "c"))
+        with psycopg.connect(TEST_PG_URL) as conn:
+            ids = {}
+            for label in ("d", "e"):
+                username = f"music_suggest_{label}_{uuid4().hex[:10]}"
+                ids[label] = conn.execute(
+                    "INSERT INTO users (username, email, password_hash) VALUES (%s, %s, %s) RETURNING id",
+                    (username, f"{username}@example.com", "unused-test-hash"),
+                ).fetchone()[0]
+            for user_id, score, completed in (
+                (a["id"], 8, True), (b["id"], 8, True), (ids["d"], 0, True),
+                (ids["e"], 8, False),
+            ):
+                conn.execute(
+                    """INSERT INTO music_profiles (
+                        user_id, hip_hop, pop, rock, trap, drill, alternative_rock, rb,
+                        analysis_comment, analyzed_at
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'Test yorumu',
+                              CASE WHEN %s THEN now() END)""",
+                    (user_id, *([score] * 7), completed),
+                )
+            conn.execute("INSERT INTO follows (follower_id, following_id) VALUES (%s, %s)", (a["id"], c["id"]))
+            conn.execute("INSERT INTO follows (follower_id, following_id) VALUES (%s, %s)", (c["id"], ids["d"]))
+
+        path = "/users/suggestions"
+        first = self.client.get(path, headers=a["headers"], params={"limit": 1}).json()
+        self.assertEqual(first["items"][0]["id"], b["id"])
+        self.assertEqual(first["items"][0]["common_connections_count"], 0)
+        self.assertTrue(first["items"][0]["music_match"])
+        self.assertNotIn("music_compatibility", first["items"][0])
+        self.assertIsNone(self.client.get(f"/users/{b['id']}", headers=a["headers"]).json()["music_profile"])
+        second = self.client.get(path, headers=a["headers"], params={"limit": 1, "offset": 1}).json()
+        self.assertEqual(second["items"][0]["id"], str(ids["d"]))
+        self.assertEqual(second["items"][0]["common_connections_count"], 1)
+        self.assertFalse(second["items"][0]["music_match"])
+        self.assertIsNone(second["next_offset"])
+        self.assertEqual(self.client.post(f"/users/{b['id']}/follow", headers=a["headers"]).status_code, 204)
+        self.assertEqual([item["id"] for item in self.client.get(path, headers=a["headers"]).json()["items"]], [str(ids["d"])])
+
     def test_music_profile_requires_mutual_follow_and_hides_after_unfollow(self):
         viewer, owner = self.users["a"], self.users["b"]
         with psycopg.connect(TEST_PG_URL) as conn:
@@ -228,7 +268,7 @@ class FollowAPITests(unittest.TestCase):
         self.assertIsNone(profile_for(a)["music_compatibility"])
         self.assertIsNone(profile_for(a)["music_profile"])
 
-    def test_spotify_profile_public_visibility_and_disconnect(self):
+    def test_spotify_profile_requires_mutual_follow_and_disconnect(self):
         a, b = self.users["a"], self.users["b"]
         path = f"/users/{a['id']}"
         initial = self.client.get(path, headers=b["headers"])
@@ -248,6 +288,16 @@ class FollowAPITests(unittest.TestCase):
         response = self.client.get(path, headers=b["headers"])
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.assertFalse(response.json()["spotify_visible"])
+        self.assertFalse(response.json()["spotify_connected"])
+        self.assertIsNone(response.json()["spotify_profile_url"])
+        self.assertEqual(self.client.post(f"/users/{a['id']}/follow", headers=b["headers"]).status_code, 204)
+        one_way = self.client.get(path, headers=b["headers"]).json()
+        self.assertFalse(one_way["spotify_visible"])
+        self.assertIsNone(one_way["spotify_profile_url"])
+        self.assertEqual(self.client.post(f"/users/{b['id']}/follow", headers=a["headers"]).status_code, 204)
+        response = self.client.get(path, headers=b["headers"])
+        self.assertTrue(response.json()["spotify_visible"])
         self.assertTrue(response.json()["spotify_connected"])
         self.assertEqual(response.json()["spotify_profile_url"], profile_url)
         for field in ("email", "spotify_user_id", "access_token_encrypted", "refresh_token_encrypted"):
@@ -260,6 +310,13 @@ class FollowAPITests(unittest.TestCase):
             data = self.client.get(path, headers=b["headers"]).json()
             self.assertTrue(data["spotify_connected"])
             self.assertIsNone(data["spotify_profile_url"])
+
+        self.assertEqual(self.client.delete(f"/users/{b['id']}/follow", headers=a["headers"]).status_code, 204)
+        hidden = self.client.get(path, headers=b["headers"]).json()
+        self.assertFalse(hidden["spotify_visible"])
+        self.assertFalse(hidden["spotify_connected"])
+        self.assertIsNone(hidden["spotify_profile_url"])
+        self.assertEqual(self.client.post(f"/users/{b['id']}/follow", headers=a["headers"]).status_code, 204)
 
         removed = self.client.delete("/spotify/disconnect", headers=a["headers"])
         self.assertEqual(removed.status_code, 204, removed.text)
@@ -298,9 +355,18 @@ class FollowAPITests(unittest.TestCase):
             response = self.client.get("/spotify/callback", params={"state": state, "code": "fake-code"})
         self.assertEqual(response.status_code, 200, response.text)
         public = self.client.get(f"/users/{a['id']}", headers=b["headers"]).json()
-        self.assertTrue(public["spotify_connected"])
+        self.assertFalse(public["spotify_visible"])
+        self.assertFalse(public["spotify_connected"])
         self.assertEqual([badge["name"] for badge in public["badges"]], ["Yeşil Işık"])
+        self.assertIsNone(public["spotify_profile_url"])
+        self.assertEqual(self.client.post(f"/users/{b['id']}/follow", headers=a["headers"]).status_code, 204)
+        public = self.client.get(f"/users/{a['id']}", headers=b["headers"]).json()
+        self.assertTrue(public["spotify_visible"])
+        self.assertTrue(public["spotify_connected"])
         self.assertEqual(public["spotify_profile_url"], "https://open.spotify.com/user/public-test-user")
+        hidden_from_c = self.client.get(f"/users/{a['id']}", headers=c["headers"]).json()
+        self.assertFalse(hidden_from_c["spotify_visible"])
+        self.assertIsNone(hidden_from_c["spotify_profile_url"])
         self.assertNotIn("test-access", str(public))
         self.assertNotIn("test-refresh", str(public))
         status = self.client.get("/spotify/status", headers=a["headers"])
@@ -342,7 +408,7 @@ class FollowAPITests(unittest.TestCase):
 
         for follower in (b, c):
             items = self.client.get("/notifications", headers=follower["headers"]).json()["items"]
-            self.assertEqual([(item["actor_id"], item["type"]) for item in items], [(a["id"], "spotify_connected")])
+            self.assertEqual([(item["actor_id"], item["type"]) for item in items if item["type"] == "spotify_connected"], [(a["id"], "spotify_connected")])
         actor_items = self.client.get("/notifications", headers=a["headers"]).json()["items"]
         self.assertTrue(all(item["type"] == "follow" for item in actor_items))
         self.assertEqual(self.client.delete("/spotify/disconnect", headers=a["headers"]).status_code, 204)

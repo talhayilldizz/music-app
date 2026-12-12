@@ -69,11 +69,11 @@ def suggest_users(
     limit: int = 20,
     offset: int = 0,
 ) -> UserSuggestionsRead:
-    """Takip edilen hesaplar üzerinden ulaşılan yeni kişileri önerir."""
+    """Ortak bağlantı ve tamamlanmış müzik DNA'sı üzerinden yeni kişileri önerir."""
     with connection.cursor() as cursor:
         cursor.execute(
             """
-            WITH candidates AS (
+            WITH connections AS (
                 SELECT second_hop.following_id AS user_id,
                        COUNT(DISTINCT first_hop.following_id) AS common_connections_count
                 FROM follows AS first_hop
@@ -81,21 +81,41 @@ def suggest_users(
                     ON second_hop.follower_id = first_hop.following_id
                 WHERE first_hop.follower_id = %s
                   AND second_hop.following_id <> %s
+                GROUP BY second_hop.following_id
+            ), scored AS (
+                SELECT u.id, u.username, u.bio, u.profile_image_url,
+                    FALSE AS is_following,
+                    COALESCE(c.common_connections_count, 0) AS common_connections_count,
+                    CASE WHEN mine.analyzed_at IS NOT NULL AND mine.analysis_comment IS NOT NULL
+                           AND theirs.analyzed_at IS NOT NULL AND theirs.analysis_comment IS NOT NULL
+                         THEN ROUND(100 - 10.0 * (
+                             abs(mine.hip_hop - theirs.hip_hop) + abs(mine.pop - theirs.pop)
+                             + abs(mine.rock - theirs.rock) + abs(mine.trap - theirs.trap)
+                             + abs(mine.drill - theirs.drill)
+                             + abs(mine.alternative_rock - theirs.alternative_rock)
+                             + abs(mine.rb - theirs.rb)
+                         ) / 7)::integer
+                    END AS compatibility
+                FROM users AS u
+                LEFT JOIN connections AS c ON c.user_id = u.id
+                LEFT JOIN music_profiles AS mine ON mine.user_id = %s
+                LEFT JOIN music_profiles AS theirs ON theirs.user_id = u.id
+                WHERE u.id <> %s
                   AND NOT EXISTS (
                       SELECT 1 FROM follows AS existing
-                      WHERE existing.follower_id = %s
-                        AND existing.following_id = second_hop.following_id
+                      WHERE existing.follower_id = %s AND existing.following_id = u.id
                   )
-                GROUP BY second_hop.following_id
             )
-            SELECT u.id, u.username, u.bio, u.profile_image_url,
-                   FALSE AS is_following, c.common_connections_count
-            FROM candidates AS c
-            JOIN users AS u ON u.id = c.user_id
-            ORDER BY c.common_connections_count DESC, LOWER(u.username), u.id
+            SELECT id, username, bio, profile_image_url, is_following,
+                   common_connections_count, (compatibility >= 70) IS TRUE AS music_match
+            FROM scored
+            WHERE common_connections_count > 0 OR compatibility >= 70
+            ORDER BY (common_connections_count * 25 + COALESCE(compatibility, 0)) DESC,
+                     common_connections_count DESC, LOWER(username), id
             LIMIT %s OFFSET %s
             """,
-            (current_user_id, current_user_id, current_user_id, limit + 1, offset),
+            (current_user_id, current_user_id, current_user_id, current_user_id,
+             current_user_id, limit + 1, offset),
         )
         rows = cursor.fetchall()
     return UserSuggestionsRead(
@@ -220,8 +240,9 @@ def get_public_profile(
                     FROM follows
                     WHERE follower_id = u.id
                 ) AS following_count,
-                (sa.user_id IS NOT NULL) AS spotify_connected,
-                sa.spotify_profile_url,
+                visibility.allowed AS spotify_visible,
+                (visibility.allowed AND sa.user_id IS NOT NULL) AS spotify_connected,
+                CASE WHEN visibility.allowed THEN sa.spotify_profile_url END AS spotify_profile_url,
                 mp.hip_hop, mp.pop, mp.rock, mp.trap, mp.drill, mp.alternative_rock, mp.rb,
                 mp.analysis_comment, mp.analyzed_at,
                 mine.hip_hop AS viewer_hip_hop, mine.pop AS viewer_pop,
@@ -233,15 +254,18 @@ def get_public_profile(
             LEFT JOIN spotify_accounts AS sa ON sa.user_id = u.id
             LEFT JOIN follows AS outgoing
                 ON outgoing.follower_id = %s AND outgoing.following_id = u.id
+            LEFT JOIN follows AS incoming
+                ON incoming.follower_id = u.id AND incoming.following_id = %s
+            CROSS JOIN LATERAL (
+                SELECT (u.id = %s OR
+                    (outgoing.follower_id IS NOT NULL AND incoming.follower_id IS NOT NULL)) AS allowed
+            ) AS visibility
             LEFT JOIN music_profiles AS mp
                 ON mp.user_id = u.id
                 AND mp.analysis_comment IS NOT NULL
                 AND mp.analyzed_at IS NOT NULL
-                AND EXISTS (
-                    SELECT 1 FROM follows AS incoming
-                    WHERE incoming.follower_id = u.id
-                      AND incoming.following_id = outgoing.follower_id
-                )
+                AND outgoing.follower_id IS NOT NULL
+                AND incoming.follower_id IS NOT NULL
             LEFT JOIN music_profiles AS mine
                 ON mine.user_id = outgoing.follower_id
                 AND mp.user_id IS NOT NULL
@@ -249,7 +273,7 @@ def get_public_profile(
                 AND mine.analyzed_at IS NOT NULL
             WHERE u.id = %s
             """,
-            (current_user_id, user_id),
+            (current_user_id, current_user_id, current_user_id, user_id),
         )
         profile = cursor.fetchone()
         if profile is not None:

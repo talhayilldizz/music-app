@@ -23,7 +23,7 @@ export default function PublicSpotifyCard({ connected, profileUrl, username }: {
   };
 
   return (
-    <LinearGradient colors={connected ? ["#26382D", "#22251F"] : ["#282D26", "#22251F"]}
+    <LinearGradient colors={connected ? ["#195044", palette.surface] : ["#2A3A55", palette.surface]}
       start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
       <View style={styles.header}>
         <View style={[styles.logoFrame, !connected && styles.muted]}>
@@ -56,7 +56,7 @@ export default function PublicSpotifyCard({ connected, profileUrl, username }: {
 }
 
 const styles = StyleSheet.create({
-  card: { marginTop: 16, padding: 20, borderRadius: 24, gap: 14, borderWidth: 1, borderColor: "#3B4B3D" },
+  card: { marginTop: 16, padding: 20, borderRadius: 24, gap: 14, borderWidth: 1, borderColor: palette.border },
   header: { flexDirection: "row", alignItems: "center", gap: 10 },
   logoFrame: { width: 48, height: 48, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   logo: { width: 94, height: 94 },

@@ -21,6 +21,7 @@ export interface PublicUserProfileRead extends PublicUserRead {
   following_count: number;
   spotify_connected: boolean;
   spotify_profile_url: string | null;
+  spotify_visible: boolean;
   music_profile: MusicProfile | null;
   music_compatibility: number | null;
   badges?: ProfileBadge[];
@@ -30,6 +31,7 @@ export const PAGE_SIZE = 20;
 
 export interface SuggestedUserRead extends PublicUserRead {
   common_connections_count: number;
+  music_match: boolean;
 }
 
 export interface UserSuggestionsRead {

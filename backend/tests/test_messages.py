@@ -19,6 +19,13 @@ import test_follow as fixtures
 class MessageTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        from cryptography.fernet import Fernet
+        from pydantic import SecretStr
+        from app.core.config import settings
+
+        previous_key = settings.MESSAGE_ENCRYPTION_KEY
+        settings.MESSAGE_ENCRYPTION_KEY = SecretStr(Fernet.generate_key().decode("ascii"))
+        cls.addClassCleanup(setattr, settings, "MESSAGE_ENCRYPTION_KEY", previous_key)
         fixtures.FollowAPITests.setUpClass.__func__(cls)
 
     def setUp(self):
@@ -302,6 +309,10 @@ class MessageTests(unittest.TestCase):
         [pending] = self.inbox("b", "/requests")
         self.assertEqual(pending["message_type"], "text")
         self.assertEqual(pending["text_content"], text["text_content"].strip())
+        with psycopg.connect(fixtures.TEST_PG_URL) as db:
+            stored = db.execute("SELECT text_content FROM song_message_requests WHERE id = %s", (request_id,)).fetchone()[0]
+        self.assertNotIn("Selam!", stored)
+        self.assertTrue(stored.startswith("gAAAA"))
         self.assertIsNone(pending["track"])
         decision = f"/requests/{request_id}"
         self.assertEqual(self.api("c", "PATCH", decision, json={"status": "accepted"}).status_code, 404)
@@ -310,6 +321,9 @@ class MessageTests(unittest.TestCase):
         self.assertEqual(self.api("a", "POST", "", json=text).json()["status"], "accepted")
         [conversation] = self.inbox("b")
         self.assertEqual(conversation["last_message"]["text_content"], text["text_content"].strip())
+        with psycopg.connect(fixtures.TEST_PG_URL) as db:
+            stored = db.execute("SELECT text_content FROM song_messages WHERE id = %s", (request_id,)).fetchone()[0]
+        self.assertNotIn("Selam!", stored)
         self.assertEqual(conversation["unread_count"], 0)
         answer = self.draft("a")
         self.assertEqual(self.api("b", "POST", "", json=answer).json()["status"], "sent")
@@ -321,6 +335,35 @@ class MessageTests(unittest.TestCase):
         second_page = self.inbox("a", history + f"?before={first_page['next_before']}")
         self.assertEqual([(item["id"], item["message_type"]) for item in second_page], [(request_id, "text")])
         self.assertEqual(self.inbox("c", history), [])
+
+    def test_encryption_migration_converts_existing_plaintext(self):
+        command.downgrade(fixtures.migration_config(), "f51bb8c9140a")
+        message_id, request_id = uuid4(), uuid4()
+        sender, receiver = (self.users[name]["id"] for name in ("a", "b"))
+        with psycopg.connect(fixtures.TEST_PG_URL) as db:
+            db.execute(
+                "INSERT INTO song_messages (id, sender_id, receiver_id, message_type, text_content) "
+                "VALUES (%s, %s, %s, 'text', %s)",
+                (message_id, sender, receiver, "Eski sohbet metni"),
+            )
+            db.execute(
+                "INSERT INTO song_message_requests (id, sender_id, receiver_id, message_type, text_content) "
+                "VALUES (%s, %s, %s, 'text', %s)",
+                (request_id, sender, receiver, "Eski istek metni"),
+            )
+        command.upgrade(fixtures.migration_config(), "head")
+        with psycopg.connect(fixtures.TEST_PG_URL) as db:
+            for table, record_id, plaintext in (
+                ("song_messages", message_id, "Eski sohbet metni"),
+                ("song_message_requests", request_id, "Eski istek metni"),
+            ):
+                stored = db.execute(
+                    sql.SQL("SELECT text_content FROM {} WHERE id = %s").format(sql.Identifier(table)),
+                    (record_id,),
+                ).fetchone()[0]
+                self.assertNotEqual(stored, plaintext)
+                self.assertTrue(stored.startswith("gAAAA"))
+        self.assertEqual(self.api("a", "GET", self.history_path("b")).json()["items"][0]["text_content"], "Eski sohbet metni")
 
     def test_concurrent_text_and_song_notify_only_once_for_a_new_conversation(self):
         self.follow("a", "b")

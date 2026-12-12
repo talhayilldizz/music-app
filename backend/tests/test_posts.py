@@ -88,6 +88,50 @@ class PostTests(unittest.TestCase):
         data.update(overrides)
         return self.client.post("/posts", headers=self.auth, json=data)
 
+    def test_for_you_combines_music_compatibility_and_popularity(self):
+        c, c_headers = self.create_account()
+        with psycopg.connect(TEST_URL) as conn:
+            conn.execute("DELETE FROM comments")
+            conn.execute("DELETE FROM post_likes")
+            conn.execute("DELETE FROM posts")
+            conn.execute("DELETE FROM music_profiles WHERE user_id IN (%s, %s, %s)", (self.a, self.b, c))
+
+        def cleanup():
+            with psycopg.connect(TEST_URL) as conn:
+                conn.execute("DELETE FROM comments")
+                conn.execute("DELETE FROM post_likes")
+                conn.execute("DELETE FROM posts")
+                conn.execute("DELETE FROM music_profiles WHERE user_id IN (%s, %s, %s)", (self.a, self.b, c))
+        self.addCleanup(cleanup)
+
+        def post(headers):
+            response = self.client.post("/posts", headers=headers, json={
+                "request_id": str(uuid4()), "spotify_track_id": TRACK,
+            })
+            self.assertEqual(response.status_code, 201, response.text)
+            return response.json()["id"]
+
+        match_id, popular_id = post(self.other), post(c_headers)
+        with psycopg.connect(TEST_URL) as conn:
+            for user_id, score in ((self.a, 10), (self.b, 10), (c, 0)):
+                conn.execute(
+                    """INSERT INTO music_profiles (
+                        user_id, hip_hop, pop, rock, trap, drill, alternative_rock, rb,
+                        analysis_comment, analyzed_at
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'Test', now())""",
+                    (user_id, *([score] * 7)),
+                )
+            conn.execute("INSERT INTO post_likes (post_id, user_id) VALUES (%s, %s)", (popular_id, self.a))
+
+        path = "/posts/feed?tab=for-you"
+        self.assertEqual(self.client.get(path, headers=self.auth).json()["items"][0]["id"], match_id)
+        with psycopg.connect(TEST_URL) as conn:
+            conn.execute("INSERT INTO comments (post_id, user_id, content) VALUES (%s, %s, 'Nice')", (popular_id, self.a))
+        self.assertEqual(self.client.get(path, headers=self.auth).json()["items"][0]["id"], popular_id)
+        with psycopg.connect(TEST_URL) as conn:
+            conn.execute("DELETE FROM music_profiles WHERE user_id = %s", (self.a,))
+        self.assertEqual(self.client.get(path, headers=self.auth).json()["items"][0]["id"], popular_id)
+
     def test_home_feed_filters_ranking_and_pagination(self):
         author_avatar = "https://example.com/author-avatar.png"
         self.assertEqual(self.client.get("/posts/feed").status_code, 401)

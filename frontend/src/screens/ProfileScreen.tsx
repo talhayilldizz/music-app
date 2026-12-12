@@ -58,17 +58,16 @@ interface ProfileScreenProps {
   userId?: string;
   socialRevision?: number;
   onList?: (id: string, kind: FollowListKind) => void;
-  publicSpotify?: Pick<PublicUserProfileRead, "spotify_connected" | "spotify_profile_url">;
+  publicSpotify?: Pick<PublicUserProfileRead, "spotify_connected" | "spotify_profile_url" | "spotify_visible">;
   publicMusicProfile?: PublicUserProfileRead["music_profile"];
   publicBadges?: ProfileBadge[];
   musicCompatibility?: PublicUserProfileRead["music_compatibility"];
 }
 
-type ProfileTab = "posts" | "series" | "likes";
+type ProfileTab = "posts" | "likes";
 
 const TABS: { key: ProfileTab; label: string }[] = [
   { key: "posts", label: "Gönderiler" },
-  { key: "series", label: "Seriler" },
   { key: "likes", label: "Beğenilenler" },
 ];
 
@@ -168,7 +167,7 @@ export default function ProfileScreen({
         {/* PROFIL KARTI */}
         <View style={styles.profileCard}>
           <LinearGradient
-            colors={["#454B34", "#282D23", "#22251F"]}
+            colors={["#66466A", "#344C70", palette.surface]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.cover}
@@ -283,7 +282,7 @@ export default function ProfileScreen({
           </View>
         </View>
 
-        {isPublic && publicSpotify && <PublicSpotifyCard
+        {isPublic && publicSpotify?.spotify_visible && <PublicSpotifyCard
           key={userId}
           username={profile.username}
           connected={publicSpotify.spotify_connected}
@@ -393,23 +392,6 @@ export default function ProfileScreen({
               ))}
             </View>
           )))}
-
-        {/* SERILER */}
-        {activeTab === "series" && (
-          <View style={styles.emptyState}>
-            <View style={styles.emptyIconCircle}>
-              <Text style={styles.emptyIcon}>♪</Text>
-            </View>
-
-            <Text style={styles.emptyTitle}>
-              Seriler burada görünecek
-            </Text>
-
-            <Text style={styles.emptyDescription}>
-              Şarkıların bir hikâyeye dönüşsün. Seriler yakında burada.
-            </Text>
-          </View>
-        )}
 
         {/* BEGENILENLER */}
         {activeTab === "likes" && (token && userId && onLogout ? (

@@ -16,6 +16,7 @@ from app.schemas.message_schema import (
     SongRequestPage,
     SongSendResult,
 )
+from app.services.message_crypto import decrypt_message, encrypt_message
 from app.services.spotify.catalog import get_track
 
 
@@ -54,7 +55,7 @@ def insert_message(
         FROM (SELECT clock_timestamp() AS received_at) t
         RETURNING sent_at
         """,
-        (message_id, sender, receiver, track, message_type, content, recipient_read),
+        (message_id, sender, receiver, track, message_type, encrypt_message(content), recipient_read),
     )
     if message_type == "song":
         record_song_exchange(cursor, sender, receiver, cursor.fetchone()["sent_at"])
@@ -90,7 +91,7 @@ def send_message(connection: Connection, sender: UUID, data: MessageSend) -> Son
         if existing:
             if (
                 existing["sender_id"], existing["receiver_id"], existing["message_type"],
-                existing["spotify_track_id"], existing["text_content"],
+                existing["spotify_track_id"], decrypt_message(existing["text_content"]),
             ) != (
                 sender, receiver, data.message_type, data.spotify_track_id, data.text_content,
             ):
@@ -140,7 +141,7 @@ def send_message(connection: Connection, sender: UUID, data: MessageSend) -> Son
             INSERT INTO song_message_requests (id, sender_id, receiver_id, track_id, message_type, text_content)
             VALUES (%s, %s, %s, %s, %s, %s)
             """,
-            (data.request_id, sender, receiver, track_id, data.message_type, data.text_content),
+            (data.request_id, sender, receiver, track_id, data.message_type, encrypt_message(data.text_content)),
         )
         notify_message_event(cursor, sender, receiver, data.request_id, "song_request")
         return SongSendResult(id=data.request_id, status="pending")
@@ -171,7 +172,7 @@ def decide_request(connection: Connection, receiver: UUID, request_id: UUID, sta
             if status == "accepted":
                 insert_message(
                     cursor, request_id, sender, receiver, row["track_id"],
-                    row["message_type"], row["text_content"], recipient_read=True,
+                    row["message_type"], decrypt_message(row["text_content"]), recipient_read=True,
                 )
             cursor.execute("UPDATE song_message_requests SET status = %s WHERE id = %s", (status, request_id))
             mark_song_request_read(cursor, receiver, request_id)
@@ -193,6 +194,8 @@ def list_requests(connection: Connection, receiver: UUID, limit: int, offset: in
             (receiver, limit + 1, offset),
         )
         rows = cursor.fetchall()
+    for row in rows[:limit]:
+        row["text_content"] = decrypt_message(row["text_content"])
     return SongRequestPage(items=rows[:limit], next_offset=offset + limit if len(rows) > limit else None)
 
 
@@ -275,6 +278,8 @@ def list_conversations(connection: Connection, viewer: UUID, limit: int, offset:
             {"viewer": viewer, "limit": limit + 1, "offset": offset},
         )
         rows = cursor.fetchall()
+    for row in rows[:limit]:
+        row["last_message"]["text_content"] = decrypt_message(row["last_message"]["text_content"])
     return ConversationPage(items=rows[:limit], next_offset=offset + limit if len(rows) > limit else None)
 
 
@@ -302,6 +307,8 @@ def song_history(connection: Connection, viewer: UUID, peer: UUID, limit: int, b
         )
         rows = cursor.fetchall()
         streak = read_chat_streak(cursor, viewer, peer, datetime.now(UTC))
+    for row in rows[:limit]:
+        row["text_content"] = decrypt_message(row["text_content"])
     return SongHistory(
         peer=user, items=rows[:limit], next_before=rows[limit - 1]["id"] if len(rows) > limit else None,
         streak=streak,

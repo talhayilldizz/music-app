@@ -1,5 +1,11 @@
 # Music App — ekip kurulum rehberi
 
+## Sohbet metinlerini şifreleme
+
+Yazılı mesajlar ve bekleyen yazılı mesaj istekleri artık veritabanında Fernet ile şifreli saklanır. Şarkı kimlikleri, gönderici/alıcı ve zaman bilgileri şifrelenmez. Backend'in `.env` dosyasında `MESSAGE_ENCRYPTION_KEY` için Spotify token anahtarından farklı, kalıcı bir Fernet anahtarı ayarlayın. Yeni anahtar üretmek için: `docker compose exec backend python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. Anahtarı Git'e eklemeyin ve kaybetmeyin; kaybolursa eski mesaj metinleri okunamaz.
+
+Mevcut mesajları dönüştürmek için anahtarı ayarladıktan sonra `docker compose exec backend alembic upgrade head` çalıştırın. `d4e8c21f9a70` migration'ı iki mesaj tablosundaki düz metinleri aynı işlem içinde şifreler. Dönüşüm sırasında tablolar kilitlenir; büyük veritabanlarında bakım zamanı ayırın. Anahtarı değiştirmek için eski metinlerin önce eski anahtarla çözülüp yeni anahtarla yeniden şifrelenmesi gerekir; yalnız ortam değişkenini değiştirmeyin. Şifreli metinler varken bu migration geri alınamaz.
+
 ## Müzik profilini oluşturma
 
 Backend'in `.env` dosyasında `OPENAI_API_KEY` ve isteğe bağlı `OPENAI_MODEL` (varsayılan `gpt-4o-mini`) ayarlanır. Anahtarı Git'e eklemeyin. Proje kökünde `docker compose up --build -d backend` ve ardından `docker compose exec backend alembic upgrade head` çalıştırılır. Analiz alanlarını ekleyen migration sürümü `5c7437e84d04`.
@@ -14,7 +20,7 @@ Favoriler kendi profiline, ayrıca mevcut karşılıklı takip kuralıyla diğer
 
 ## Spotify bağlantısının diğer profillerde gösterilmesi
 
-`GET /users/{user_id}` profil yanıtı artık `spotify_connected` ve `spotify_profile_url` alanlarını içerir. Token'lar ve hesap eşleştirme kimliği bu yanıta eklenmez. Profil kartı bağlantı durumunu gösterir; Spotify'ın `/me` yanıtındaki `external_urls.spotify` adresi varsa “Spotify’da aç” düğmesi görüntülenir. Hesap eşleştirmede kullanılan `account_id` değeriyle profil URL'si üretilmez.
+`GET /users/{user_id}` profil yanıtı `spotify_visible`, `spotify_connected` ve `spotify_profile_url` alanlarını içerir. Spotify kartı ve bağlantı bilgisi yalnız karşılıklı takipte veya hesap sahibine gösterilir; diğer ziyaretçilere bağlantı durumu `false`, adres `null` döner. Token'lar ve hesap eşleştirme kimliği bu yanıta eklenmez. Spotify'ın `/me` yanıtındaki `external_urls.spotify` adresi varsa “Spotify’da aç” düğmesi görüntülenir. Hesap eşleştirmede kullanılan `account_id` değeriyle profil URL'si üretilmez.
 
 Yeni `c7e2a1049b63` migration'ı `spotify_accounts.spotify_profile_url` alanını ekler; mevcut hesap ve token kayıtları korunur. Ekip üyeleri güncel kodu aldıktan sonra `docker compose exec backend alembic upgrade head` çalıştırmalıdır. Yeni bağımlılık veya ortam değişkeni yoktur.
 
