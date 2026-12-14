@@ -450,6 +450,6 @@ Mobil ana sayfa iki sekme, yenileme, sayfalama, yüklenme, boş liste ve tekrar 
 
 ## Beğeni ve yorum bildirimlerinden gönderi açma
 
-Bildirim listesi artık nullable post_id alanını döndürür. Yeni post_like ve post_comment bildirimleri gönderiye bağlanır. Uygulama bu bildirimlerden JWT korumalı GET /posts/{post_id} isteğiyle gönderiyi yükleyip mevcut gönderi/yorum ekranını açar. Gönderi silinince bağlantı SET NULL olur ve kullanıcıya gönderinin açılamadığı mesajı gösterilir.
+Bildirim listesi boş olabilen `post_id` alanını döndürür. Yeni `post_like` ve `post_comment` bildirimleri gönderiye bağlanır. Uygulama JWT korumalı `GET /posts/{post_id}` isteğiyle gönderiyi ve yorumlarını açar. Gönderi silindiğinde bağlı bildirimler de silinir ve okunmamış sayaçtan çıkar.
 
-Güncel kodu aldıktan sonra docker compose exec backend alembic upgrade head çalıştırın. Yeni migration 71ad9e405bc2. Eski yorum bildirimleri, yorum kaydı duruyorsa tamamlanır. Eski beğeni bildirimlerinde gönderi kimliği saklanmadığından geçmiş bağlantıları kesin olarak geri çıkarmak mümkün değildir. Bu kayıtlarda gönderinin açılamadığı mesajı gösterilir.
+Güncel kodu aldıktan sonra `docker compose exec backend alembic upgrade head` çalıştırın. `71ad9e405bc2` mevcut yorumlardan gönderi bağlantısını doldurur. `6e9f420b1cd7` bağlı bildirimlerin gönderiyle birlikte silinmesini sağlar. Gönderi kimliği eksik olan geçmiş kayıtlar önceki bilgilendirme davranışını sürdürür.

@@ -92,15 +92,18 @@ class PostTests(unittest.TestCase):
         return self.client.post("/posts", headers=self.auth, json=data)
 
 
-    def test_notification_opens_exact_post_and_survives_deleted_targets(self):
+    def test_notification_opens_exact_post_and_is_removed_with_it(self):
         first = self.publish(caption="First target").json()
         second = self.publish(caption="Second target").json()
         target = second["id"]
         path = f"/posts/{target}"
+        other_path = f"/posts/{first['id']}"
+        count_path = "/notifications/unread-count"
         self.assertEqual(self.client.get(path).status_code, 401)
         self.assertEqual(self.client.get("/posts/not-a-uuid", headers=self.auth).status_code, 422)
         self.assertEqual(self.client.get(f"/posts/{uuid4()}", headers=self.auth).status_code, 404)
         self.assertEqual(self.client.put(path + "/like", headers=self.other).status_code, 200)
+        self.assertEqual(self.client.put(other_path + "/like", headers=self.other).status_code, 200)
         comment_id = str(uuid4())
         payload = {"request_id": comment_id, "content": "Target comment"}
         for _ in range(2):
@@ -119,9 +122,10 @@ class PostTests(unittest.TestCase):
             self.assertEqual(opened.status_code, 200, opened.text)
             self.assertEqual(opened.json()["id"], target)
             self.assertEqual(opened.json()["caption"], "Second target")
-            self.assertEqual(self.client.patch(
-                f"/notifications/{item['id']}/read", headers=self.auth
-            ).status_code, 204)
+        comment_notification = next(item for item in notifications if item["type"] == "post_comment")
+        comment_read_path = f"/notifications/{comment_notification['id']}/read"
+        self.assertEqual(self.client.patch(comment_read_path, headers=self.auth).status_code, 204)
+        self.assertEqual(self.client.get(count_path, headers=self.auth).json(), {"count": 2})
         comments = self.client.get(path + "/comments", headers=self.auth)
         self.assertEqual(comments.status_code, 200)
         self.assertIn(comment_id, [c["id"] for c in comments.json()["items"]])
@@ -130,17 +134,16 @@ class PostTests(unittest.TestCase):
             path + f"/comments/{comment_id}", headers=self.other
         ).status_code, 200)
         items = self.client.get("/notifications", headers=self.auth).json()["items"]
-        for item in items:
-            if item["id"] in {n["id"] for n in notifications}:
-                self.assertEqual(item["post_id"], target)
-                self.assertIsNotNone(item["read_at"])
+        retained_comment = next(item for item in items if item["id"] == comment_notification["id"])
+        self.assertEqual(retained_comment["post_id"], target)
+        self.assertIsNotNone(retained_comment["read_at"])
         self.assertEqual(self.client.delete(path, headers=self.auth).status_code, 204)
         self.assertEqual(self.client.get(path, headers=self.auth).status_code, 404)
         items = self.client.get("/notifications", headers=self.auth).json()["items"]
-        for item in items:
-            if item["id"] in {n["id"] for n in notifications}:
-                self.assertIsNone(item["post_id"])
-        self.assertEqual(self.client.get(f"/posts/{first['id']}", headers=self.auth).status_code, 200)
+        self.assertEqual([(item["post_id"], item["type"]) for item in items], [(first["id"], "post_like")])
+        self.assertEqual(self.client.get(count_path, headers=self.auth).json(), {"count": 1})
+        self.assertEqual(self.client.patch(comment_read_path, headers=self.auth).status_code, 404)
+        self.assertEqual(self.client.get(other_path, headers=self.auth).status_code, 200)
 
 
     def test_legacy_comment_notification_backfill(self):
@@ -163,6 +166,8 @@ class PostTests(unittest.TestCase):
         self.assertIsNone(by_type["post_like"]["post_id"])
         comments = self.client.get(f"/posts/{post['id']}/comments", headers=self.auth).json()
         self.assertIn(comment["id"], [row["id"] for row in comments["items"]])
+        self.assertEqual(self.client.delete(f"/posts/{post['id']}", headers=self.auth).status_code, 204)
+        self.assertEqual(self.client.get("/notifications", headers=self.auth).json()["items"], [by_type["post_like"]])
 
 
     def test_for_you_combines_music_compatibility_and_popularity(self):
@@ -437,9 +442,15 @@ class PostTests(unittest.TestCase):
             items = self.client.get(f"/users/{self.a}/posts", headers=headers).json()["items"]
             post = next(post for post in items if post["id"] == post_id)
             self.assert_engagement(post, 1, 0, liked)
+        liked_posts = self.client.get("/posts/liked", headers=self.other)
+        self.assertEqual(liked_posts.status_code, 200, liked_posts.text)
+        self.assertIn(post_id, [post["id"] for post in liked_posts.json()["items"]])
         self.assert_engagement(self.client.put(like, headers=self.auth).json(), 2, 0, True)
         for _ in range(2):
             self.assert_engagement(self.client.delete(like, headers=self.other).json(), 1, 0, False)
+        liked_posts = self.client.get("/posts/liked", headers=self.other)
+        self.assertEqual(liked_posts.status_code, 200, liked_posts.text)
+        self.assertNotIn(post_id, [post["id"] for post in liked_posts.json()["items"]])
         self.assert_engagement(self.client.delete(like, headers=self.auth).json(), 0, 0, False)
 
     def test_concurrent_likes_and_comments_with_same_key(self):

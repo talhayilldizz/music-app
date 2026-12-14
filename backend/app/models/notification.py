@@ -22,7 +22,7 @@ class Notification(Base):
     recipient_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     actor_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     type: Mapped[str] = mapped_column(String(32))
-    post_id: Mapped[UUID | None] = mapped_column(ForeignKey("posts.id", name="fk_notifications_post_id", ondelete="SET NULL"))
+    post_id: Mapped[UUID | None] = mapped_column(ForeignKey("posts.id", name="fk_notifications_post_id", ondelete="CASCADE"))
     event_id: Mapped[UUID]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

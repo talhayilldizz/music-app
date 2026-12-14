@@ -10,6 +10,13 @@ Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. 
 - Hesap silme testindeki yazılı mesajlar, testin ürettiği geçici anahtarla şifreleniyor. Test, silinen hesapla ilgili mesajların kaldırıldığını ve diğer kullanıcılar arasındaki mesajın okunabildiğini doğruluyor.
 - Geçici PostgreSQL’de 13 hesap ve oturum testi, yerel mesaj anahtarı boş bırakılarak geçti. 16 mesajlaşma testi de geçti. Bu test düzenlemesi ek migration veya ortam değişkeni gerektirmiyor.
 
+### Silinen gönderilerin bildirimleri
+
+- Gönderi silindiğinde bağlı beğeni ve yorum bildirimleri aynı işlemde kaldırılıyor. Bildirim listesi ve okunmamış sayaç güncelleniyor. Gönderisi belirlenemeyen eski kayıtlarda mevcut bilgilendirme davranışı sürüyor.
+- Beğenilenler isteği, tek gönderi detayından önce eşleştiriliyor. Beğenilen gönderiler listesi yeniden açılıyor.
+- `6e9f420b1cd7` migration’ı, `71ad9e405bc2` ile eklenen gönderi bağlantısının silme davranışını güncelliyor. Migration yerelde uygulandı. Beş mevcut bildirim korundu ve `alembic check` temiz çıktı. Ekip güncel kodu aldıktan sonra `docker compose exec backend alembic upgrade head` çalıştırmalı. Yeni bağımlılık veya ortam değişkeni gerekmiyor.
+- 77 backend testi, 33 frontend testi, TypeScript, ESLint ve Expo web, iOS ve Android derlemeleri geçti. Geçici hesaplarla tarayıcıda iki bildirimin doğru gönderileri açtığı, silinen gönderinin bildirimlerinin kalktığı ve sayacın 2’den 1’e düştüğü doğrulandı. Beğenilenler, paylaşım, takip, mesaj isteği, şarkı serisi, profil ve Müzik DNA’sı tekrar denendi. Beş uçtan uca API senaryosu, canlı Spotify araması ve OpenAI analizi geçti. Spotify hesap bağlantısı ile fotoğraf depolama temsili servislerle sınandı. Bu turda fiziksel cihaz testi yapılmadı.
+
 ## 2026-12-13 — erd6mtopcu0 — Bildirimden gönderi ve yorumları açma
 
 - Bildirim modeline ve yanıtına nullable post_id eklendi. Beğeni/yorum bildirimleri ilgili gönderi kimliğini saklar.

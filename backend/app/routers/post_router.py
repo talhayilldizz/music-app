@@ -77,6 +77,16 @@ def profile_posts(
     return list_posts(connection, user_id, current_user.id, limit, offset)
 
 
+@router.get("/posts/liked", response_model=PostPage)
+def liked_posts(
+    current_user: CurrentUser,
+    connection: DatabaseConnection,
+    limit: int = Query(default=20, ge=1, le=50),
+    offset: int = Query(default=0, ge=0, le=2_147_483_647),
+):
+    return list_liked_posts(connection, current_user.id, limit, offset)
+
+
 @router.get("/posts/{post_id}", response_model=PostRead)
 def post_detail(
     post_id: UUID, current_user: CurrentUser, connection: DatabaseConnection
@@ -127,13 +137,3 @@ def remove_comment(
     post_id: UUID, comment_id: UUID, current_user: CurrentUser, connection: DatabaseConnection
 ):
     return delete_comment(connection, current_user.id, post_id, comment_id)
-
-
-@router.get("/posts/liked", response_model=PostPage)
-def liked_posts(
-    current_user: CurrentUser,
-    connection: DatabaseConnection,
-    limit: int = Query(default=20, ge=1, le=50),
-    offset: int = Query(default=0, ge=0, le=2_147_483_647),
-):
-    return list_liked_posts(connection, current_user.id, limit, offset)
