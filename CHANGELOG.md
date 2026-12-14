@@ -3,6 +3,13 @@
 Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. Yeni kayıtlar en üste, bu açıklamanın altına yazılır. Aynı gün aynı geliştiricinin değişiklikleri tek tarih/isim başlığı altında biriktirilir; her iş için yeni başlık açılmaz. Bu günlük Git commit mesajının yerine geçmez.
 
 
+## 2026-12-14 — Emir Peker
+
+### Hesap silme testi
+
+- Hesap silme testindeki yazılı mesajlar, testin ürettiği geçici anahtarla şifreleniyor. Test, silinen hesapla ilgili mesajların kaldırıldığını ve diğer kullanıcılar arasındaki mesajın okunabildiğini doğruluyor.
+- Geçici PostgreSQL’de 13 hesap ve oturum testi, yerel mesaj anahtarı boş bırakılarak geçti. 16 mesajlaşma testi de geçti. Bu test düzenlemesi ek migration veya ortam değişkeni gerektirmiyor.
+
 ## 2026-12-13 — erd6mtopcu0 — Bildirimden gönderi ve yorumları açma
 
 - Bildirim modeline ve yanıtına nullable post_id eklendi. Beğeni/yorum bildirimleri ilgili gönderi kimliğini saklar.

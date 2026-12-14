@@ -8,15 +8,18 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 from urllib.parse import urlsplit, urlunsplit
 from uuid import uuid4
 
 import jwt
 import psycopg
-from psycopg import sql
-from psycopg.errors import UniqueViolation
 from alembic import command
 from alembic.config import Config
+from cryptography.fernet import Fernet
+from psycopg import sql
+from psycopg.errors import UniqueViolation
+from pydantic import SecretStr
 
 ORIGINAL_URL = os.environ["DATABASE_URL"]
 DB_NAME = "music_auth_test_" + uuid4().hex
@@ -125,6 +128,13 @@ class AuthSecurityTests(unittest.TestCase):
         self.assertEqual(self.login({**updated, "password": replacement}).status_code, 200)
 
     def test_confirmed_account_deletion_cascades_only_related_records(self):
+        from app.core.config import settings
+        from app.services.message_crypto import decrypt_message, encrypt_message
+
+        test_key = SecretStr(Fernet.generate_key().decode("ascii"))
+        self.enterContext(patch.object(settings, "MESSAGE_ENCRYPTION_KEY", test_key))
+        unrelated_message = "Bağımsız test mesajı"
+
         owner, _ = self.register()
         peer, _ = self.register()
         outsider, _ = self.register()
@@ -153,8 +163,12 @@ class AuthSecurityTests(unittest.TestCase):
                 )
                 cursor.executemany(
                     """INSERT INTO song_messages (sender_id, receiver_id, message_type, text_content)
-                    VALUES (%s, %s, 'text', 'Test mesajı')""",
-                    ((owner_id, peer_id), (peer_id, owner_id), (peer_id, outsider_id)),
+                    VALUES (%s, %s, 'text', %s)""",
+                    (
+                        (owner_id, peer_id, encrypt_message("Gönderilen test mesajı")),
+                        (peer_id, owner_id, encrypt_message("Gelen test mesajı")),
+                        (peer_id, outsider_id, encrypt_message(unrelated_message)),
+                    ),
                 )
             conn.execute(
                 "INSERT INTO song_message_requests (id, sender_id, receiver_id, track_id) VALUES (%s, %s, %s, %s)",
@@ -187,7 +201,13 @@ class AuthSecurityTests(unittest.TestCase):
             for table in ("comments", "post_likes"):
                 query = sql.SQL("SELECT post_id, user_id FROM {} WHERE post_id IN (%s, %s)").format(sql.Identifier(table))
                 self.assertEqual(conn.execute(query, (owner_post, peer_post)).fetchall(), [(peer_post, outsider_id)])
-            self.assertEqual(conn.execute("SELECT sender_id, receiver_id FROM song_messages").fetchall(), [(peer_id, outsider_id)])
+            remaining_messages = conn.execute(
+                "SELECT sender_id, receiver_id, text_content FROM song_messages"
+            ).fetchall()
+            self.assertEqual(len(remaining_messages), 1)
+            sender_id, receiver_id, encrypted_content = remaining_messages[0]
+            self.assertEqual((sender_id, receiver_id), (peer_id, outsider_id))
+            self.assertEqual(decrypt_message(encrypted_content), unrelated_message)
             self.assertEqual(conn.execute("SELECT count(*) FROM song_message_requests").fetchone()[0], 0)
             self.assertIsNone(conn.execute("SELECT id FROM daily_exchanges WHERE streak_id = %s", (streak_id,)).fetchone())
             self.assertIsNotNone(conn.execute("SELECT id FROM tracks WHERE id = %s", (track_id,)).fetchone())
