@@ -1,5 +1,13 @@
 # Music App — ekip kurulum rehberi
 
+## Spotify token şifreleme
+
+Spotify hesabı bağlamak için yalnızca backend'in yerel .env dosyasında SPOTIFY_TOKEN_ENCRYPTION_KEY değerini ayarlayın. Fernet anahtarı üretmek için şu komutu çalıştırın.
+
+    docker compose exec backend python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+
+Çıktıyı .env dosyasına koyun. backend/.env.example içindeki alanı boş bırakın. Önceden bağlantı kurmuş hesaplar varsa yeni anahtarla Spotify bağlantılarını yeniden kurun.
+
 ## Sohbet metinlerini şifreleme
 
 Yazılı mesajlar ve bekleyen yazılı mesaj istekleri artık veritabanında Fernet ile şifreli saklanır. Şarkı kimlikleri, gönderici/alıcı ve zaman bilgileri şifrelenmez. Backend'in `.env` dosyasında `MESSAGE_ENCRYPTION_KEY` için Spotify token anahtarından farklı, kalıcı bir Fernet anahtarı ayarlayın. Yeni anahtar üretmek için: `docker compose exec backend python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. Anahtarı Git'e eklemeyin ve kaybetmeyin; kaybolursa eski mesaj metinleri okunamaz.

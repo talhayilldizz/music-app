@@ -3,6 +3,11 @@
 Her geliştirici, yaptığı değişikliği commit öncesinde bu dosyaya ekler. Yeni kayıtlar en üste, bu açıklamanın altına yazılır. Aynı gün aynı geliştiricinin değişiklikleri tek tarih/isim başlığı altında biriktirilir; her iş için yeni başlık açılmaz. Bu günlük Git commit mesajının yerine geçmez.
 
 
+## 2026-12-17 — Codex
+
+- Spotify token şifreleme anahtarı örnek ortam dosyasından ve Git dal geçmişinden kaldırıldı. Spotify bağlantısı için yerel .env dosyasında yeni bir Fernet anahtarı ayarlama adımı README'ye eklendi. Mevcut Spotify bağlantıları yeni anahtarla yeniden kurulmalıdır.
+- Yeniden yazılan Git nesnelerinde eski değerin bulunmadığı ve dal uçlarında örnek alanın boş olduğu doğrulandı. Uygulama testleri çalıştırılmadı. Yeni bağımlılık veya migration gerekmiyor.
+
 ## 2026-12-14 — Emir Peker
 
 ### Hesap silme testi
